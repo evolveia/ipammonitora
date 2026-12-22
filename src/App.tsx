@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { AuthScreen } from './components/AuthScreen';
 import { ConfirmLogoutModal } from './components/ConfirmLogoutModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { Preloader } from './components/Preloader';
 import { ModuleSkeleton } from './components/Skeletons';
 import { ToastContainer } from './components/ToastContainer';
@@ -71,6 +72,7 @@ export const App: React.FC = () => {
         </AppShell>
       )}
       <ConfirmLogoutModal />
+      <OfflineIndicator />
       <ToastContainer />
     </>
   );

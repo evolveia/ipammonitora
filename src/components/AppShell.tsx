@@ -22,6 +22,7 @@ import { useApp } from '../contexts/AppContext';
 import { ROLE_LABELS } from '../services/amazonData';
 import type { ModuleId } from '../types';
 import { IpamLogo } from './IpamLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavItem {
   id: ModuleId;
@@ -194,7 +195,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           })}
         </nav>
 
-        <div className="p-3 border-t border-[#1F3D2B]/80">
+        <div className="p-3 border-t border-[#1F3D2B]/80 space-y-2">
+          <div className={sidebarCollapsed ? 'flex justify-center' : ''}>
+            <PWAInstallButton compact={sidebarCollapsed} />
+          </div>
           <button
             type="button"
             onClick={toggleSidebar}
@@ -212,7 +216,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Main content area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Reference-inspired floating rounded Topbar */}
-        <header className="sticky top-0 z-20 px-4 lg:px-6 pt-3 pb-2 no-print">
+        <header className="sticky top-0 z-20 px-4 lg:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 no-print">
           <div className="ipam-surface h-16 rounded-[22px] px-4 lg:px-5 flex items-center justify-between gap-3">
             {/* Left: compact brand mark on mobile + module title + quick pill shortcut */}
             <div className="flex items-center gap-3 min-w-0">
@@ -489,42 +493,45 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 );
               })}
             </div>
-            <div className="mt-4 pt-4 border-t border-[#DCE5DF] dark:border-[#1F3D2B] flex items-center justify-between">
-              <div className="flex items-center gap-1 p-1 rounded-full bg-[#ECF2EE] dark:bg-[#0D2417]">
+            <div className="mt-4 pt-4 border-t border-[#DCE5DF] dark:border-[#1F3D2B] space-y-3">
+              <PWAInstallButton />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1 p-1 rounded-full bg-[#ECF2EE] dark:bg-[#0D2417]">
+                  <button
+                    type="button"
+                    onClick={() => setMapMode('simplificado')}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
+                      mapMode === 'simplificado'
+                        ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
+                        : 'text-[#4D5E54] dark:text-[#849B8D]'
+                    }`}
+                  >
+                    Simplificado
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapMode('cientifico')}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
+                      mapMode === 'cientifico'
+                        ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
+                        : 'text-[#4D5E54] dark:text-[#849B8D]'
+                    }`}
+                  >
+                    Científico
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setMapMode('simplificado')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
-                    mapMode === 'simplificado'
-                      ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
-                      : 'text-[#4D5E54] dark:text-[#849B8D]'
-                  }`}
+                  onClick={() => {
+                    setMobileMoreOpen(false);
+                    requestLogout();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 cursor-pointer"
                 >
-                  Simplificado
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMapMode('cientifico')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
-                    mapMode === 'cientifico'
-                      ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
-                      : 'text-[#4D5E54] dark:text-[#849B8D]'
-                  }`}
-                >
-                  Científico
+                  <LogOut className="h-4 w-4" />
+                  Sair
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  requestLogout();
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" />
-                Sair
-              </button>
             </div>
           </div>
         </div>
