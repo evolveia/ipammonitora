@@ -24,7 +24,7 @@ export default defineConfig({
           'Monitoramento do fogo, qualidade do ar e florestas públicas na Amazônia Legal.',
         lang: 'pt-BR',
         theme_color: '#0D2417',
-        background_color: '#0D2417',
+        background_color: '#FFFFFF',
         display: 'standalone',
         orientation: 'portrait-primary',
         start_url: '/',

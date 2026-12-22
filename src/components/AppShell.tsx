@@ -121,7 +121,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     );
 
   return (
-    <div className="min-h-screen w-full flex bg-[#F4F7F5] dark:bg-[#091810] text-[#1A241E] dark:text-[#F1F6F3]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex bg-[#F4F7F5] dark:bg-[#091810] text-[#1A241E] dark:text-[#F1F6F3]">
       {/* Reference-inspired curved vertical sidebar rail (IPAM deep green) */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 bg-[#0D2417] text-white sticky top-3 my-3 ml-3 h-[calc(100vh-1.5rem)] rounded-[28px] shadow-[0_14px_34px_-14px_rgba(13,36,23,0.45)] border border-[#1F3D2B] transition-[width] duration-200 ease-out z-30 no-print ${

@@ -225,9 +225,9 @@ export const CopilotBulletinsModule: React.FC = () => {
   const criticalForests = publicForests.filter((p) => p.riskLevel === 'critico');
 
   return (
-    <div className="space-y-6 animate-ipam-enter">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 no-print">
-        <div>
+    <div className="space-y-6 animate-ipam-enter w-full max-w-full min-w-0">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 min-w-0 no-print">
+        <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1A241E] dark:text-[#F1F6F3]">
             Copiloto IA & Relatórios PDF
           </h1>
@@ -236,45 +236,53 @@ export const CopilotBulletinsModule: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center p-1 rounded-xl bg-[#ECF2EE] dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] overflow-x-auto self-start lg:self-auto">
-          <button
-            type="button"
-            onClick={() => setSubTab('scheduler')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
-              subTab === 'scheduler' ? 'bg-white dark:bg-[#0D2417] text-[#139E46]' : 'text-[#4D5E54] dark:text-[#849B8D]'
-            }`}
-          >
-            <CalendarClock className="h-3.5 w-3.5" />
-            Relatórios Agendados & PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('bulletin')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
-              subTab === 'bulletin' ? 'bg-white dark:bg-[#0D2417] text-[#139E46]' : 'text-[#4D5E54] dark:text-[#849B8D]'
-            }`}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            Personalizar Boletim
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('copilot')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
-              subTab === 'copilot' ? 'bg-white dark:bg-[#0D2417] text-[#139E46]' : 'text-[#4D5E54] dark:text-[#849B8D]'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Chat contextual
-          </button>
+        <div className="w-full lg:w-auto max-w-full min-w-0 overflow-x-auto">
+          <div className="inline-flex items-center p-1 rounded-full bg-[#ECF2EE] dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] gap-1 min-w-max">
+            <button
+              type="button"
+              onClick={() => setSubTab('scheduler')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
+                subTab === 'scheduler'
+                  ? 'bg-[#139E46] text-white shadow-xs'
+                  : 'text-[#4D5E54] dark:text-[#849B8D] hover:text-[#139E46]'
+              }`}
+            >
+              <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+              Agendamentos PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('bulletin')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
+                subTab === 'bulletin'
+                  ? 'bg-[#139E46] text-white shadow-xs'
+                  : 'text-[#4D5E54] dark:text-[#849B8D] hover:text-[#139E46]'
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5 shrink-0" />
+              Personalizar Boletim
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('copilot')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
+                subTab === 'copilot'
+                  ? 'bg-[#139E46] text-white shadow-xs'
+                  : 'text-[#4D5E54] dark:text-[#849B8D] hover:text-[#139E46]'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              Chat contextual
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Automated PDF Report Scheduler & History */}
       {subTab === 'scheduler' && (
-        <div className="space-y-6 ipam-card-reveal">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+        <div className="space-y-6 ipam-card-reveal w-full min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+            <div className="min-w-0">
               <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                 Rotinas agendadas de exportação PDF ({reportSchedules.length})
               </h2>
@@ -285,43 +293,46 @@ export const CopilotBulletinsModule: React.FC = () => {
             <button
               type="button"
               onClick={openCreateSchedule}
-              className="h-9 px-3.5 rounded-xl bg-[#139E46] hover:bg-[#0F843A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+              className="h-10 px-4 rounded-full bg-[#139E46] hover:bg-[#0F843A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
             >
               <Plus className="h-4 w-4" />
               Novo agendamento PDF
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 w-full min-w-0">
             {reportSchedules.map((sch) => (
               <div
                 key={sch.id}
-                className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-5 flex flex-col justify-between gap-4"
+                className="ipam-surface rounded-[24px] p-5 flex flex-col justify-between gap-4 min-w-0 overflow-hidden"
               >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-[11px] font-semibold text-[#139E46]">
+                <div className="space-y-2 min-w-0">
+                  <div className="flex items-start justify-between gap-3 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold text-[#139E46] break-words">
                         {FREQ_LABELS[sch.frequency]} · {sch.runTime} ·{' '}
                         {sch.stateScope === 'Todos' ? 'Amazônia Legal' : sch.stateScope}
                       </p>
-                      <h3 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+                      <h3 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3] break-words mt-0.5">
                         {sch.name}
                       </h3>
                     </div>
                     <span
-                      className={`text-[11px] font-semibold ${
-                        sch.active ? 'text-[#139E46]' : 'text-[#6C7D72]'
+                      className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        sch.active
+                          ? 'bg-[#139E46]/12 text-[#139E46]'
+                          : 'bg-[#ECF2EE] dark:bg-[#0D2417] text-[#6C7D72]'
                       }`}
                     >
                       {sch.active ? 'Ativo' : 'Pausado'}
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#4D5E54] dark:text-[#B7C9BE]">
-                    Destinatários: {sch.recipients || 'Download local'}
+                  <p className="text-xs text-[#4D5E54] dark:text-[#B7C9BE] break-words">
+                    Destinatários:{' '}
+                    <span className="break-all">{sch.recipients || 'Download local'}</span>
                   </p>
-                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D] break-words">
                     Seções:{' '}
                     {[
                       sch.sections.fireStats && 'Fogo Ativo',
@@ -332,8 +343,9 @@ export const CopilotBulletinsModule: React.FC = () => {
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
-                  <p className="text-[11px] tabular-nums text-[#6C7D72] dark:text-[#849B8D]">
-                    Próxima execução: <strong className="text-[#1A241E] dark:text-[#F1F6F3]">{sch.nextRunAt}</strong>
+                  <p className="text-[11px] tabular-nums text-[#6C7D72] dark:text-[#849B8D] break-words">
+                    Próxima execução:{' '}
+                    <strong className="text-[#1A241E] dark:text-[#F1F6F3]">{sch.nextRunAt}</strong>
                     {sch.lastRunAt ? ` · Última: ${sch.lastRunAt}` : ''}
                   </p>
                 </div>
@@ -342,7 +354,7 @@ export const CopilotBulletinsModule: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => runReportScheduleNow(sch)}
-                    className="h-8 px-3 rounded-xl bg-[#139E46] hover:bg-[#0F843A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 rounded-full bg-[#139E46] hover:bg-[#0F843A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Gerar PDF agora
@@ -352,25 +364,28 @@ export const CopilotBulletinsModule: React.FC = () => {
                       type="button"
                       onClick={() => toggleReportSchedule(sch.id)}
                       title={sch.active ? 'Pausar' : 'Ativar'}
-                      className="p-2 rounded-lg text-[#4D5E54] dark:text-[#B7C9BE] hover:bg-[#ECF2EE] dark:hover:bg-[#193525] cursor-pointer"
+                      aria-label={sch.active ? 'Pausar agendamento' : 'Ativar agendamento'}
+                      className="p-2 rounded-full text-[#4D5E54] dark:text-[#B7C9BE] hover:bg-[#ECF2EE] dark:hover:bg-[#193525] cursor-pointer"
                     >
-                      {sch.active ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                      {sch.active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => openEditSchedule(sch)}
                       title="Editar"
-                      className="p-2 rounded-lg text-[#139E46] hover:bg-[#139E46]/12 cursor-pointer"
+                      aria-label="Editar agendamento"
+                      className="p-2 rounded-full text-[#139E46] hover:bg-[#139E46]/12 cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeleteScheduleTarget(sch)}
                       title="Excluir"
-                      className="p-2 rounded-lg text-[#EF4444] hover:bg-red-500/12 cursor-pointer"
+                      aria-label="Excluir agendamento"
+                      className="p-2 rounded-full text-[#EF4444] hover:bg-red-500/12 cursor-pointer"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -378,17 +393,78 @@ export const CopilotBulletinsModule: React.FC = () => {
             ))}
           </div>
 
-          {/* Generated PDF history CRUD */}
-          <section className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] overflow-hidden">
+          {/* Generated PDF history CRUD (stacked cards on mobile, table on md+) */}
+          <section className="ipam-surface rounded-[24px] overflow-hidden w-full min-w-0">
             <div className="p-5 border-b border-[#DCE5DF] dark:border-[#1F3D2B]">
               <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                 Histórico de relatórios exportados
               </h2>
-              <p className="text-xs text-[#6C7D72] dark:text-[#849B8D]">
+              <p className="text-xs text-[#6C7D72] dark:text-[#849B8D] mt-0.5">
                 Baixe novamente qualquer resumo customizado ou remova do histórico
               </p>
             </div>
-            <div className="overflow-x-auto">
+
+            {/* Mobile stacked layout */}
+            <div className="md:hidden divide-y divide-[#DCE5DF] dark:divide-[#1F3D2B]">
+              {generatedReports.map((rep) => (
+                <div key={rep.id} className="p-4 space-y-3 min-w-0">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3] break-words">
+                      {rep.title}
+                    </h3>
+                    <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D] mt-0.5 tabular-nums">
+                      {rep.stateScope === 'Todos' ? 'Amazônia Legal' : rep.stateScope} · {rep.generatedAt}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] px-3 py-2">
+                      <span className="block text-[10px] text-[#6C7D72] dark:text-[#849B8D]">Focos</span>
+                      <strong className="font-bold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
+                        {rep.hotspotsCount}
+                      </strong>
+                    </div>
+                    <div className="rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] px-3 py-2">
+                      <span className="block text-[10px] text-[#6C7D72] dark:text-[#849B8D]">AQI Médio</span>
+                      <strong className="font-bold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
+                        {rep.avgAqi}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exportExecutivePdf({
+                          title: rep.title,
+                          stateScope: rep.stateScope,
+                          period: rep.period,
+                          author: rep.author,
+                          sections: rep.sections,
+                          hotspots,
+                          publicForests,
+                        });
+                        pushToast('PDF baixado novamente', rep.title, 'success');
+                      }}
+                      className="h-8 px-3.5 rounded-full bg-[#139E46]/12 text-[#139E46] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Baixar PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteReportTarget(rep)}
+                      aria-label="Excluir do histórico"
+                      className="h-8 w-8 rounded-full bg-red-500/10 text-[#EF4444] inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table layout */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F4F7F5] dark:bg-[#0D2417] text-[#4D5E54] dark:text-[#B7C9BE]">
                   <tr>
@@ -425,7 +501,7 @@ export const CopilotBulletinsModule: React.FC = () => {
                               pushToast('PDF baixado novamente', rep.title, 'success');
                             }}
                             title="Baixar PDF"
-                            className="p-1.5 rounded-lg text-[#139E46] hover:bg-[#139E46]/12 cursor-pointer"
+                            className="p-1.5 rounded-full text-[#139E46] hover:bg-[#139E46]/12 cursor-pointer"
                           >
                             <Download className="h-3.5 w-3.5" />
                           </button>
@@ -433,7 +509,7 @@ export const CopilotBulletinsModule: React.FC = () => {
                             type="button"
                             onClick={() => setDeleteReportTarget(rep)}
                             title="Excluir do histórico"
-                            className="p-1.5 rounded-lg text-[#EF4444] hover:bg-red-500/12 cursor-pointer"
+                            className="p-1.5 rounded-full text-[#EF4444] hover:bg-red-500/12 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
