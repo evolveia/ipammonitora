@@ -325,7 +325,7 @@ export const PublicForestsModule: React.FC = () => {
                       >
                         <td className="py-3.5 px-4">
                           <p className="font-semibold text-[#1A241E] dark:text-[#F1F6F3]">{fp.name}</p>
-                          <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                          <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                             {fp.municipality}/{fp.state} · {fp.areaHa.toLocaleString('pt-BR')} ha
                           </p>
                         </td>
@@ -396,7 +396,7 @@ export const PublicForestsModule: React.FC = () => {
             {selected ? (
               <>
                 <div>
-                  <p className="text-[11px] font-mono text-[#6C7D72] dark:text-[#849B8D]">{selected.code}</p>
+                  <p className="text-[11px] font-mono text-[#6C7D72] dark:text-[#9FB4A7]">{selected.code}</p>
                   <h3 className="mt-0.5 text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">{selected.name}</h3>
                   <p className="text-xs text-[#4D5E54] dark:text-[#B7C9BE]">
                     {selected.municipality}, {selected.state} · CAR {selected.carBeforeFire} → {selected.carAfterFire}
@@ -484,7 +484,7 @@ export const PublicForestsModule: React.FC = () => {
           <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3] mb-1">
             Comparativo de CAR antes e depois do fogo por gleba
           </h2>
-          <p className="text-xs text-[#6C7D72] dark:text-[#849B8D] mb-4">
+          <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7] mb-4">
             Aumento súbito de registros indica possível apropriação pós-distúrbio
           </p>
           <div className="h-80 w-full">

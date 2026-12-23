@@ -40,8 +40,8 @@
   --bg-surface-muted: #193525;
   --border-subtle: #1F3D2B;
   --text-primary: #F1F6F3;
-  --text-secondary: #B7C9BE;
-  --text-muted: #849B8D;
+  --text-secondary: #C2D4C9;
+  --text-muted: #9FB4A7;
 }
 
 html,
@@ -58,6 +58,18 @@ body,
 body {
   margin: 0;
   overflow-x: clip;
+}
+
+/* Accessible keyboard focus indicator */
+:focus-visible {
+  outline: 2px solid #22C55E;
+  outline-offset: 2px;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #8BA395;
+  opacity: 1;
 }
 
 .tabular-nums {

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Bell,
   ChevronLeft,
   ChevronRight,
@@ -57,6 +58,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     globalSearch,
     setGlobalSearch,
     unreadCount,
+    alertSummary,
     applyFilterAndOpenMap,
   } = useApp();
 
@@ -122,6 +124,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip flex bg-[#F4F7F5] dark:bg-[#091810] text-[#1A241E] dark:text-[#F1F6F3]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#139E46] focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
+      >
+        Ir para o conteúdo principal
+      </a>
       {/* Reference-inspired curved vertical sidebar rail (IPAM deep green) */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 bg-[#0D2417] text-white sticky top-3 my-3 ml-3 h-[calc(100vh-1.5rem)] rounded-[28px] shadow-[0_14px_34px_-14px_rgba(13,36,23,0.45)] border border-[#1F3D2B] transition-[width] duration-200 ease-out z-30 no-print ${
@@ -165,6 +173,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 type="button"
                 onClick={() => setActiveModule(item.id)}
                 title={sidebarCollapsed ? item.label : undefined}
+                aria-current={isActive ? 'page' : undefined}
                 className={`group relative w-full flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-all cursor-pointer ${
                   isActive
                     ? 'bg-[#139E46] text-white shadow-[0_6px_16px_-6px_rgba(19,158,70,0.75)]'
@@ -306,6 +315,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
 
+              {alertSummary.totalAlerts > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveModule('map')}
+                  className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-red-500/12 text-red-700 dark:text-red-300 border border-red-500/25 text-[11px] font-bold hover:bg-red-500/20 transition-colors cursor-pointer whitespace-nowrap"
+                  title={alertSummary.reasons.join(' · ')}
+                  aria-label={`Ver ${alertSummary.totalAlerts} alerta(s) de limiar excedido no mapa`}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="tabular-nums">{alertSummary.totalAlerts}</span>
+                  <span className="hidden xl:inline">alerta(s)</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setActiveModule('messages')}
@@ -347,7 +370,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         <p className="text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3] truncate">
                           {user?.name}
                         </p>
-                        <p className="text-xs text-[#6C7D72] dark:text-[#849B8D] truncate">
+                        <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7] truncate">
                           {user ? ROLE_LABELS[user.role] : ''}
                         </p>
                       </div>
@@ -395,7 +418,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </header>
 
         {/* Scrollable module viewport */}
-        <main ref={mainRef} className="flex-1 w-full max-w-[1640px] mx-auto px-4 lg:px-6 pt-3 pb-24 lg:pb-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          ref={mainRef}
+          className="flex-1 w-full max-w-[1640px] mx-auto px-4 lg:px-6 pt-3 pb-24 lg:pb-8 focus:outline-none"
+        >
           {children}
         </main>
       </div>
@@ -422,8 +450,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   setActiveModule(tab.id);
                   setMobileMoreOpen(false);
                 }}
+                aria-current={active ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors cursor-pointer ${
-                  active ? 'text-[#139E46]' : 'text-[#4D5E54] dark:text-[#849B8D]'
+                  active ? 'text-[#139E46]' : 'text-[#4D5E54] dark:text-[#9FB4A7]'
                 }`}
               >
                 <Icon className="h-5 w-5" />
@@ -442,7 +471,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors cursor-pointer ${
               mobileMoreOpen || ['forests', 'copilot', 'settings', 'profile'].includes(activeModule)
                 ? 'text-[#139E46]'
-                : 'text-[#4D5E54] dark:text-[#849B8D]'
+                : 'text-[#4D5E54] dark:text-[#9FB4A7]'
             }`}
           >
             <Menu className="h-5 w-5" />
@@ -503,7 +532,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     className={`px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
                       mapMode === 'simplificado'
                         ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
-                        : 'text-[#4D5E54] dark:text-[#849B8D]'
+                        : 'text-[#4D5E54] dark:text-[#9FB4A7]'
                     }`}
                   >
                     Simplificado
@@ -514,7 +543,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     className={`px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer ${
                       mapMode === 'cientifico'
                         ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
-                        : 'text-[#4D5E54] dark:text-[#849B8D]'
+                        : 'text-[#4D5E54] dark:text-[#9FB4A7]'
                     }`}
                   >
                     Científico

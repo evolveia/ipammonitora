@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { AIR_QUALITY_STATIONS, STATE_NAMES } from './amazonData';
 import type {
+  AirQualityStation,
   FireHotspot,
   PublicForestRecord,
   ReportSections,
@@ -17,6 +18,7 @@ export interface PdfReportPayload {
   sections: ReportSections;
   hotspots: FireHotspot[];
   publicForests: PublicForestRecord[];
+  airStations?: AirQualityStation[];
   filename?: string;
 }
 
@@ -55,7 +57,12 @@ export function exportExecutivePdf(payload: PdfReportPayload): {
     return true;
   });
 
-  const filteredAir = AIR_QUALITY_STATIONS.filter(
+  const airSource =
+    payload.airStations && payload.airStations.length > 0
+      ? payload.airStations
+      : AIR_QUALITY_STATIONS;
+
+  const filteredAir = airSource.filter(
     (s) => payload.stateScope === 'Todos' || s.state === payload.stateScope,
   );
 
@@ -185,7 +192,111 @@ export function exportExecutivePdf(payload: PdfReportPayload): {
       margin: { left: 14, right: 14 },
     });
 
-    y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 20) + 9;
+    y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 20) + 6;
+
+    // Vector chart 1: Severity stacked horizontal percentage bar
+    if (filteredHotspots.length > 0) {
+      if (y > pageHeight - 52) {
+        doc.addPage();
+        y = 20;
+      }
+
+      const sevOrder: Array<{
+        key: FireHotspot['severity'];
+        label: string;
+        rgb: [number, number, number];
+      }> = [
+        { key: 'critico', label: 'Crítico', rgb: [239, 68, 68] },
+        { key: 'alto', label: 'Alto', rgb: [245, 158, 11] },
+        { key: 'moderado', label: 'Moderado', rgb: [234, 179, 8] },
+        { key: 'baixo', label: 'Baixo', rgb: [16, 185, 129] },
+      ];
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(13, 36, 23);
+      doc.text('Distribuição por Severidade', 14, y);
+      y += 3;
+
+      const barX = 14;
+      const barW = pageWidth - 28;
+      const barH = 6.5;
+      let cursorX = barX;
+      const total = filteredHotspots.length;
+
+      sevOrder.forEach((seg) => {
+        const count = filteredHotspots.filter((h) => h.severity === seg.key).length;
+        if (count === 0) return;
+        const w = (count / total) * barW;
+        doc.setFillColor(seg.rgb[0], seg.rgb[1], seg.rgb[2]);
+        doc.rect(cursorX, y, w, barH, 'F');
+        cursorX += w;
+      });
+      doc.setDrawColor(220, 229, 223);
+      doc.rect(barX, y, barW, barH, 'S');
+      y += barH + 4;
+
+      let legendX = 14;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      sevOrder.forEach((seg) => {
+        const count = filteredHotspots.filter((h) => h.severity === seg.key).length;
+        const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+        doc.setFillColor(seg.rgb[0], seg.rgb[1], seg.rgb[2]);
+        doc.rect(legendX, y - 2.2, 2.5, 2.5, 'F');
+        doc.setTextColor(62, 63, 57);
+        const text = `${seg.label}: ${count} (${pct}%)`;
+        doc.text(text, legendX + 3.6, y);
+        legendX += doc.getTextWidth(text) + 9;
+      });
+      y += 7;
+
+      // Vector chart 2: Horizontal bar chart — Hotspots by State (UF)
+      const stateCounts = new Map<string, number>();
+      filteredHotspots.forEach((h) => {
+        stateCounts.set(h.state, (stateCounts.get(h.state) ?? 0) + 1);
+      });
+      const rankedStates = Array.from(stateCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 7);
+
+      if (rankedStates.length > 0) {
+        const chartHeight = 7 + rankedStates.length * 5.2;
+        if (y + chartHeight > pageHeight - 20) {
+          doc.addPage();
+          y = 20;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(13, 36, 23);
+        doc.text('Focos por Estado (UF)', 14, y);
+        y += 4;
+
+        const maxCount = Math.max(...rankedStates.map((r) => r[1]), 1);
+        const plotX = 28;
+        const plotW = pageWidth - 52;
+
+        rankedStates.forEach(([uf, count]) => {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(7.2);
+          doc.setTextColor(26, 36, 30);
+          doc.text(uf, 14, y + 3);
+
+          doc.setFillColor(236, 242, 238);
+          doc.roundedRect(plotX, y, plotW, 3.6, 0.8, 0.8, 'F');
+
+          const fillW = Math.max(2, (count / maxCount) * plotW);
+          doc.setFillColor(19, 158, 70);
+          doc.roundedRect(plotX, y, fillW, 3.6, 0.8, 0.8, 'F');
+
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(77, 94, 84);
+          doc.text(String(count), plotX + plotW + 3, y + 3);
+          y += 5.2;
+        });
+        y += 5;
+      }
+    }
   }
 
   // Section 2: Priority municipal lists
@@ -285,7 +396,65 @@ export function exportExecutivePdf(payload: PdfReportPayload): {
       margin: { left: 14, right: 14 },
     });
 
-    y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 20) + 9;
+    y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 20) + 6;
+
+    // Vector chart 3: AQI by station with reference line at AQI 100
+    if (filteredAir.length > 0) {
+      const sortedAir = [...filteredAir].sort((a, b) => b.aqi - a.aqi).slice(0, 8);
+      const chartH = 12 + sortedAir.length * 5.2;
+      if (y + chartH > pageHeight - 20) {
+        doc.addPage();
+        y = 20;
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(13, 36, 23);
+      doc.text('Qualidade do Ar — AQI por Estação (linha tracejada = AQI 100)', 14, y);
+      y += 4;
+
+      const maxAqiScale = Math.max(200, ...sortedAir.map((s) => s.aqi));
+      const plotX = 46;
+      const plotW = pageWidth - 70;
+      const ref100X = plotX + (100 / maxAqiScale) * plotW;
+      const chartStartY = y;
+
+      sortedAir.forEach((st) => {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(26, 36, 30);
+        doc.text(`${st.city.slice(0, 18)}/${st.state}`, 14, y + 3);
+
+        doc.setFillColor(236, 242, 238);
+        doc.roundedRect(plotX, y, plotW, 3.6, 0.8, 0.8, 'F');
+
+        const rgb: [number, number, number] =
+          st.aqi >= 180
+            ? [239, 68, 68]
+            : st.aqi >= 150
+              ? [249, 115, 22]
+              : st.aqi >= 100
+                ? [245, 158, 11]
+                : [16, 185, 129];
+        const fillW = Math.max(2, (st.aqi / maxAqiScale) * plotW);
+        doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+        doc.roundedRect(plotX, y, fillW, 3.6, 0.8, 0.8, 'F');
+
+        doc.setTextColor(62, 63, 57);
+        doc.text(`${st.aqi} (${st.pm25} µg)`, plotX + plotW + 2.5, y + 3);
+        y += 5.2;
+      });
+
+      // Vertical reference line at AQI 100
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineDashPattern([1.2, 1.2], 0);
+      doc.line(ref100X, chartStartY - 1, ref100X, y - 1);
+      doc.setLineDashPattern([], 0);
+      doc.setFontSize(6.2);
+      doc.setTextColor(100, 116, 139);
+      doc.text('100', ref100X, y + 2.4, { align: 'center' });
+      y += 7;
+    }
   }
 
   // Section 4: Public Forests / ANM / CAR

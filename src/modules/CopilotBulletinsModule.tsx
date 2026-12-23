@@ -58,6 +58,7 @@ export const CopilotBulletinsModule: React.FC = () => {
     runReportScheduleNow,
     recordGeneratedReport,
     deleteGeneratedReport,
+    liveAirStations,
   } = useApp();
 
   const [subTab, setSubTab] = useState<'scheduler' | 'bulletin' | 'copilot'>('scheduler');
@@ -151,6 +152,7 @@ export const CopilotBulletinsModule: React.FC = () => {
       sections: bulletinSections,
       hotspots,
       publicForests,
+      airStations: liveAirStations.length > 0 ? liveAirStations : undefined,
     });
     recordGeneratedReport({
       title: bulletinTitle,
@@ -221,7 +223,8 @@ export const CopilotBulletinsModule: React.FC = () => {
 
   const criticalCount = hotspots.filter((h) => h.severity === 'critico').length;
   const totalArea = hotspots.reduce((s, h) => s + h.areaHa, 0);
-  const worstAir = [...AIR_QUALITY_STATIONS].sort((a, b) => b.aqi - a.aqi)[0];
+  const airSource = liveAirStations.length > 0 ? liveAirStations : AIR_QUALITY_STATIONS;
+  const worstAir = [...airSource].sort((a, b) => b.aqi - a.aqi)[0];
   const criticalForests = publicForests.filter((p) => p.riskLevel === 'critico');
 
   return (
@@ -244,7 +247,7 @@ export const CopilotBulletinsModule: React.FC = () => {
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
                 subTab === 'scheduler'
                   ? 'bg-[#139E46] text-white shadow-xs'
-                  : 'text-[#4D5E54] dark:text-[#849B8D] hover:text-[#139E46]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7] hover:text-[#139E46]'
               }`}
             >
               <CalendarClock className="h-3.5 w-3.5 shrink-0" />
@@ -256,7 +259,7 @@ export const CopilotBulletinsModule: React.FC = () => {
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
                 subTab === 'bulletin'
                   ? 'bg-[#139E46] text-white shadow-xs'
-                  : 'text-[#4D5E54] dark:text-[#849B8D] hover:text-[#139E46]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7] hover:text-[#139E46]'
               }`}
             >
               <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -268,7 +271,7 @@ export const CopilotBulletinsModule: React.FC = () => {
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer transition-colors ${
                 subTab === 'copilot'
                   ? 'bg-[#139E46] text-white shadow-xs'
-                  : 'text-[#4D5E54] dark:text-[#849B8D] hover:text-[#139E46]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7] hover:text-[#139E46]'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -286,7 +289,7 @@ export const CopilotBulletinsModule: React.FC = () => {
               <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                 Rotinas agendadas de exportação PDF ({reportSchedules.length})
               </h2>
-              <p className="text-xs text-[#6C7D72] dark:text-[#849B8D]">
+              <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
                 Crie, edite, pause, execute imediatamente ou exclua agendamentos customizados.
               </p>
             </div>
@@ -332,7 +335,7 @@ export const CopilotBulletinsModule: React.FC = () => {
                     Destinatários:{' '}
                     <span className="break-all">{sch.recipients || 'Download local'}</span>
                   </p>
-                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D] break-words">
+                  <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7] break-words">
                     Seções:{' '}
                     {[
                       sch.sections.fireStats && 'Fogo Ativo',
@@ -343,7 +346,7 @@ export const CopilotBulletinsModule: React.FC = () => {
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
-                  <p className="text-[11px] tabular-nums text-[#6C7D72] dark:text-[#849B8D] break-words">
+                  <p className="text-[11px] tabular-nums text-[#6C7D72] dark:text-[#9FB4A7] break-words">
                     Próxima execução:{' '}
                     <strong className="text-[#1A241E] dark:text-[#F1F6F3]">{sch.nextRunAt}</strong>
                     {sch.lastRunAt ? ` · Última: ${sch.lastRunAt}` : ''}
@@ -399,7 +402,7 @@ export const CopilotBulletinsModule: React.FC = () => {
               <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                 Histórico de relatórios exportados
               </h2>
-              <p className="text-xs text-[#6C7D72] dark:text-[#849B8D] mt-0.5">
+              <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7] mt-0.5">
                 Baixe novamente qualquer resumo customizado ou remova do histórico
               </p>
             </div>
@@ -412,19 +415,19 @@ export const CopilotBulletinsModule: React.FC = () => {
                     <h3 className="text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3] break-words">
                       {rep.title}
                     </h3>
-                    <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D] mt-0.5 tabular-nums">
+                    <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7] mt-0.5 tabular-nums">
                       {rep.stateScope === 'Todos' ? 'Amazônia Legal' : rep.stateScope} · {rep.generatedAt}
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] px-3 py-2">
-                      <span className="block text-[10px] text-[#6C7D72] dark:text-[#849B8D]">Focos</span>
+                      <span className="block text-[10px] text-[#6C7D72] dark:text-[#9FB4A7]">Focos</span>
                       <strong className="font-bold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
                         {rep.hotspotsCount}
                       </strong>
                     </div>
                     <div className="rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] px-3 py-2">
-                      <span className="block text-[10px] text-[#6C7D72] dark:text-[#849B8D]">AQI Médio</span>
+                      <span className="block text-[10px] text-[#6C7D72] dark:text-[#9FB4A7]">AQI Médio</span>
                       <strong className="font-bold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
                         {rep.avgAqi}
                       </strong>
@@ -442,6 +445,7 @@ export const CopilotBulletinsModule: React.FC = () => {
                           sections: rep.sections,
                           hotspots,
                           publicForests,
+                          airStations: liveAirStations.length > 0 ? liveAirStations : undefined,
                         });
                         pushToast('PDF baixado novamente', rep.title, 'success');
                       }}
@@ -497,6 +501,7 @@ export const CopilotBulletinsModule: React.FC = () => {
                                 sections: rep.sections,
                                 hotspots,
                                 publicForests,
+                                airStations: liveAirStations.length > 0 ? liveAirStations : undefined,
                               });
                               pushToast('PDF baixado novamente', rep.title, 'success');
                             }}

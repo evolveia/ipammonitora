@@ -330,7 +330,7 @@ export const ProfileModule: React.FC = () => {
 
         {/* RBAC demo switcher */}
         <div className="flex flex-col gap-1.5 sm:items-end">
-          <span className="text-[11px] font-medium text-[#6C7D72] dark:text-[#849B8D]">
+          <span className="text-[11px] font-medium text-[#6C7D72] dark:text-[#9FB4A7]">
             Alternar perfil de demonstração
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -407,7 +407,7 @@ export const ProfileModule: React.FC = () => {
               className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3]"
             />
           </div>
-          <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+          <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
             Escopo do perfil atual: {ROLE_DESCRIPTIONS[user.role]}
           </p>
           <button
@@ -481,7 +481,7 @@ export const ProfileModule: React.FC = () => {
           {auditLog.map((entry) => (
             <div key={entry.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
               <span className="text-[#1A241E] dark:text-[#F1F6F3] font-medium">{entry.action}</span>
-              <span className="text-[#6C7D72] dark:text-[#849B8D] tabular-nums shrink-0">
+              <span className="text-[#6C7D72] dark:text-[#9FB4A7] tabular-nums shrink-0">
                 {entry.module} · {entry.timestamp}
               </span>
             </div>
@@ -600,7 +600,7 @@ export const ProfileModule: React.FC = () => {
                   <h2 id="ipam-terms-title" className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                     Termos de Uso — IPAM Monitora
                   </h2>
-                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                     Referência institucional TR 71.2026.4752 · Versão 1.0
                   </p>
                 </div>
@@ -681,7 +681,7 @@ export const ProfileModule: React.FC = () => {
                   <h2 id="ipam-privacy-title" className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                     Política de Privacidade e LGPD
                   </h2>
-                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                     Conformidade com a Lei nº 13.709/2018 · IPAM Amazônia
                   </p>
                 </div>
@@ -756,7 +756,7 @@ export const ProfileModule: React.FC = () => {
                   <h2 id="ipam-report-title" className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                     Canal de Denúncia
                   </h2>
-                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                     Envio seguro e confidencial · Protocolo automático
                   </p>
                 </div>
@@ -858,7 +858,7 @@ export const ProfileModule: React.FC = () => {
                     />
                     <span className="text-xs text-[#1A241E] dark:text-[#F1F6F3]">
                       <strong>Enviar de forma anônima</strong>
-                      <span className="block text-[11px] text-[#6C7D72] dark:text-[#849B8D] mt-0.5">
+                      <span className="block text-[11px] text-[#6C7D72] dark:text-[#9FB4A7] mt-0.5">
                         Seu nome e e-mail não serão vinculados ao protocolo registrado.
                       </span>
                     </span>
@@ -905,7 +905,7 @@ export const ProfileModule: React.FC = () => {
                             {rep.category} · {rep.location} {rep.anonymous ? '· Anônima' : ''}
                           </p>
                         </div>
-                        <span className="text-[10px] text-[#6C7D72] dark:text-[#849B8D] tabular-nums shrink-0">
+                        <span className="text-[10px] text-[#6C7D72] dark:text-[#9FB4A7] tabular-nums shrink-0">
                           {rep.createdAt}
                         </span>
                       </div>

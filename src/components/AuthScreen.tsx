@@ -372,7 +372,7 @@ export const AuthScreen: React.FC = () => {
                           </option>
                         ))}
                       </select>
-                      <p className="mt-1 text-xs text-[#6C7D72] dark:text-[#849B8D]">
+                      <p className="mt-1 text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
                         {ROLE_DESCRIPTIONS[selectedRole]}
                       </p>
                     </div>
@@ -399,7 +399,7 @@ export const AuthScreen: React.FC = () => {
               <>
                 <div className="my-5 flex items-center gap-3">
                   <div className="h-px flex-1 bg-[#DCE5DF] dark:bg-[#1F3D2B]" />
-                  <span className="text-xs text-[#6C7D72] dark:text-[#849B8D]">ou continue com</span>
+                  <span className="text-xs text-[#6C7D72] dark:text-[#9FB4A7]">ou continue com</span>
                   <div className="h-px flex-1 bg-[#DCE5DF] dark:bg-[#1F3D2B]" />
                 </div>
 
@@ -448,7 +448,7 @@ export const AuthScreen: React.FC = () => {
                           <p className="text-xs font-semibold text-[#1A241E] dark:text-[#F1F6F3]">
                             {ROLE_LABELS[role]}
                           </p>
-                          <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D] truncate">
+                          <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7] truncate">
                             {ROLE_DESCRIPTIONS[role]}
                           </p>
                         </div>

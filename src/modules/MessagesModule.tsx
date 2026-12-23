@@ -150,7 +150,7 @@ export const MessagesModule: React.FC = () => {
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
               tab === 'alert'
                 ? 'bg-white dark:bg-[#0D2417] text-[#139E46]'
-                : 'text-[#4D5E54] dark:text-[#849B8D]'
+                : 'text-[#4D5E54] dark:text-[#9FB4A7]'
             }`}
           >
             Alertas do Sistema
@@ -161,7 +161,7 @@ export const MessagesModule: React.FC = () => {
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
               tab === 'team'
                 ? 'bg-white dark:bg-[#0D2417] text-[#139E46]'
-                : 'text-[#4D5E54] dark:text-[#849B8D]'
+                : 'text-[#4D5E54] dark:text-[#9FB4A7]'
             }`}
           >
             Mensagens da Equipe
@@ -196,7 +196,7 @@ export const MessagesModule: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] divide-y divide-[#DCE5DF] dark:divide-[#1F3D2B] overflow-hidden">
           {list.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[#6C7D72] dark:text-[#849B8D]">
+            <div className="p-8 text-center text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
               Nenhum registro encontrado neste filtro.
             </div>
           ) : (
@@ -213,7 +213,7 @@ export const MessagesModule: React.FC = () => {
                       : 'hover:bg-[#F4F7F5] dark:hover:bg-[#193525]/60'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                     <span className="font-semibold" style={{ color: SEVERITY_META[m.severity].color }}>
                       {m.category}
                     </span>
@@ -229,7 +229,7 @@ export const MessagesModule: React.FC = () => {
                     {!m.read ? '• ' : ''}
                     {m.title}
                   </p>
-                  <p className="mt-1 text-xs text-[#6C7D72] dark:text-[#849B8D] line-clamp-2">
+                  <p className="mt-1 text-xs text-[#6C7D72] dark:text-[#9FB4A7] line-clamp-2">
                     {m.preview}
                   </p>
                 </button>
@@ -249,7 +249,7 @@ export const MessagesModule: React.FC = () => {
                   <h2 className="mt-1 text-xl font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                     {selected.title}
                   </h2>
-                  <p className="mt-1 text-xs text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="mt-1 text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
                     De: {selected.sender} {selected.senderRole ? `(${selected.senderRole})` : ''} · {selected.timestamp}
                   </p>
                 </div>
@@ -296,7 +296,7 @@ export const MessagesModule: React.FC = () => {
               )}
             </>
           ) : (
-            <p className="text-sm text-[#6C7D72] dark:text-[#849B8D]">
+            <p className="text-sm text-[#6C7D72] dark:text-[#9FB4A7]">
               Selecione um alerta ou mensagem para leitura detalhada.
             </p>
           )}

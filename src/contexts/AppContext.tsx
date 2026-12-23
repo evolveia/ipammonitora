@@ -1,10 +1,24 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  AIR_QUALITY_STATIONS,
   FIRE_HOTSPOTS,
   INITIAL_MESSAGES,
   PUBLIC_FORESTS,
   ROLE_LABELS,
 } from '../services/amazonData';
+import {
+  computeAlertThresholds,
+  fetchConservationUnitsGeoJson,
+  fetchLiveAirQuality,
+  fetchLiveConservationUnitsSummary,
+  fetchLiveFirmsHotspots,
+  fetchLiveWindVectors,
+  type AlertThresholdSummary,
+  type GeoJsonFeatureCollection,
+  type LiveAirStation,
+  type LiveConservationSummary,
+  type LiveWindVector,
+} from '../services/liveDataService';
 import { exportExecutivePdf } from '../services/pdfReportService';
 import type {
   AppSettings,
@@ -43,7 +57,7 @@ const DEFAULT_LAYERS: MapLayerIds = {
   gibsGeoColor: true, // NASA GIBS GOES-East GeoColor WMTS (Level7, real-time)
   firmsActive: true,
   inpeQueimadas: true,
-  airQuality: false,
+  airQuality: true, // Open-Meteo Air Quality (live, zero key)
   publicForests: true,
   windVectors: true,
 };
@@ -283,6 +297,20 @@ interface AppContextValue {
   toasts: ToastItem[];
   pushToast: (title: string, description?: string, tone?: ToastItem['tone']) => void;
   dismissToast: (id: string) => void;
+
+  // Live Open-Meteo / INPE GeoJSON / Serverless FIRMS feeds
+  liveAirStations: LiveAirStation[];
+  airStatus: 'loading' | 'live' | 'fallback';
+  liveWinds: LiveWindVector[];
+  windStatus: 'loading' | 'live' | 'fallback';
+  ucGeoJson: GeoJsonFeatureCollection | null;
+  ucSummary: LiveConservationSummary | null;
+  firmsLiveActive: boolean;
+  firmsLiveCount: number;
+  lastLiveSync: string;
+  refreshingLive: boolean;
+  alertSummary: AlertThresholdSummary;
+  syncLiveFeeds: (force?: boolean) => Promise<void>;
 }
 
 const GLOBAL_CONTEXT_KEY = '__IPAM_MONITORA_APP_CONTEXT__';
@@ -342,6 +370,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
   );
 
+  // Live telemetry feeds state
+  const [liveAirStations, setLiveAirStations] = useState<LiveAirStation[]>([]);
+  const [airStatus, setAirStatus] = useState<'loading' | 'live' | 'fallback'>('loading');
+  const [liveWinds, setLiveWinds] = useState<LiveWindVector[]>([]);
+  const [windStatus, setWindStatus] = useState<'loading' | 'live' | 'fallback'>('loading');
+  const [ucGeoJson, setUcGeoJson] = useState<GeoJsonFeatureCollection | null>(null);
+  const [ucSummary, setUcSummary] = useState<LiveConservationSummary | null>(null);
+  const [firmsLiveActive, setFirmsLiveActive] = useState(false);
+  const [firmsLiveCount, setFirmsLiveCount] = useState(0);
+  const [lastLiveSync, setLastLiveSync] = useState('Sincronizando...');
+  const [refreshingLive, setRefreshingLive] = useState(false);
+
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
@@ -387,6 +427,100 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }, 4200);
     },
     [dismissToast],
+  );
+
+  const syncLiveFeeds = useCallback(
+    async (force = false) => {
+      setRefreshingLive(true);
+      try {
+        const [windRes, airRes, geoRes, ucRes, firmsRes] = await Promise.allSettled([
+          fetchLiveWindVectors(force),
+          fetchLiveAirQuality(force),
+          fetchConservationUnitsGeoJson(force),
+          fetchLiveConservationUnitsSummary(force),
+          fetchLiveFirmsHotspots(1),
+        ]);
+
+        if (windRes.status === 'fulfilled' && windRes.value.length > 0) {
+          setLiveWinds(windRes.value);
+          setWindStatus('live');
+        } else {
+          setWindStatus('fallback');
+        }
+
+        if (airRes.status === 'fulfilled' && airRes.value.length > 0) {
+          setLiveAirStations(airRes.value);
+          setAirStatus('live');
+        } else {
+          setAirStatus('fallback');
+        }
+
+        if (geoRes.status === 'fulfilled') {
+          setUcGeoJson(geoRes.value);
+        }
+
+        if (ucRes.status === 'fulfilled') {
+          setUcSummary(ucRes.value);
+        }
+
+        if (firmsRes.status === 'fulfilled' && firmsRes.value?.configured && firmsRes.value.hotspots.length > 0) {
+          setFirmsLiveActive(true);
+          setFirmsLiveCount(firmsRes.value.hotspots.length);
+          setHotspots((prev) => {
+            const existingIds = new Set(prev.filter((h) => !h.id.startsWith('firms-')).map((h) => h.id));
+            const manual = prev.filter((h) => existingIds.has(h.id));
+            return [...firmsRes.value!.hotspots, ...manual];
+          });
+        } else {
+          setFirmsLiveActive(false);
+          setFirmsLiveCount(0);
+        }
+
+        const now = new Date();
+        setLastLiveSync(
+          `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+        );
+
+        if (force) {
+          const windLabel =
+            windRes.status === 'fulfilled'
+              ? `${windRes.value.length} ventos`
+              : 'vento local';
+          const airLabel =
+            airRes.status === 'fulfilled'
+              ? `${airRes.value.length} estações PM2.5/AQI`
+              : 'ar local';
+          pushToast(
+            'Dados ao vivo atualizados',
+            `${airLabel} · ${windLabel} · NASA GIBS e INPE ativos.`,
+            'success',
+          );
+        }
+      } finally {
+        setRefreshingLive(false);
+      }
+    },
+    [pushToast],
+  );
+
+  // Initial sync & automatic periodic refresh honoring settings.refreshMinutes
+  useEffect(() => {
+    void syncLiveFeeds(false);
+    const intervalMs = Math.max(1, settings.refreshMinutes) * 60 * 1000;
+    const id = window.setInterval(() => {
+      void syncLiveFeeds(false);
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [settings.refreshMinutes, syncLiveFeeds]);
+
+  const alertSummary = useMemo(
+    () =>
+      computeAlertThresholds({
+        airStations: liveAirStations.length > 0 ? liveAirStations : AIR_QUALITY_STATIONS,
+        winds: liveWinds,
+        hotspots,
+      }),
+    [hotspots, liveAirStations, liveWinds],
   );
 
   const addAuditEntry = useCallback((action: string, module: string) => {
@@ -656,6 +790,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sections: schedule.sections,
         hotspots,
         publicForests,
+        airStations: liveAirStations.length > 0 ? liveAirStations : undefined,
       });
 
       const nowStr = new Date().toLocaleString('pt-BR', {
@@ -694,7 +829,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addAuditEntry(`Exportou PDF do agendamento "${schedule.name}"`, 'Relatórios PDF');
       pushToast('PDF exportado com sucesso', `${stats.hotspotsCount} focos incluídos no relatório.`, 'success');
     },
-    [addAuditEntry, hotspots, publicForests, pushToast, recordGeneratedReport, user?.name],
+    [addAuditEntry, hotspots, liveAirStations, publicForests, pushToast, recordGeneratedReport, user?.name],
   );
 
   const deleteGeneratedReport = useCallback(
@@ -809,6 +944,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toasts,
     pushToast,
     dismissToast,
+    liveAirStations,
+    airStatus,
+    liveWinds,
+    windStatus,
+    ucGeoJson,
+    ucSummary,
+    firmsLiveActive,
+    firmsLiveCount,
+    lastLiveSync,
+    refreshingLive,
+    alertSummary,
+    syncLiveFeeds,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -66,7 +66,7 @@ export const ConfirmLogoutModal: React.FC = () => {
             )}
             <div className="min-w-0">
               <p className="text-xs font-bold text-[#1A241E] dark:text-[#F1F6F3] truncate">{user.name}</p>
-              <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D] truncate">{user.email}</p>
+              <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7] truncate">{user.email}</p>
             </div>
           </div>
         )}

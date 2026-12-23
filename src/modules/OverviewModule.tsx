@@ -54,6 +54,7 @@ export const OverviewModule: React.FC = () => {
     basemapStyle,
     setBasemapStyle,
     publicForests,
+    liveAirStations,
     pushToast,
     recordGeneratedReport,
   } = useApp();
@@ -69,13 +70,12 @@ export const OverviewModule: React.FC = () => {
   const filteredHotspots = useFilteredHotspots(mapFilters);
   const quickStates = ['Todos', 'PA', 'AM', 'RO', 'MT'];
 
-  const filteredAir = useMemo(
-    () =>
-      AIR_QUALITY_STATIONS.filter(
-        (s) => mapFilters.state === 'Todos' || s.state === mapFilters.state,
-      ),
-    [mapFilters.state],
-  );
+  const filteredAir = useMemo(() => {
+    const source = liveAirStations.length > 0 ? liveAirStations : AIR_QUALITY_STATIONS;
+    return source.filter(
+      (s) => mapFilters.state === 'Todos' || s.state === mapFilters.state,
+    );
+  }, [liveAirStations, mapFilters.state]);
 
   const stats = useMemo(() => {
     const totalFires = filteredHotspots.length;
@@ -223,6 +223,7 @@ export const OverviewModule: React.FC = () => {
       sections: { fireStats: true, airQuality: true, priorityMunicipalities: true, publicForests: true },
       hotspots: filteredHotspots,
       publicForests,
+      airStations: liveAirStations.length > 0 ? liveAirStations : undefined,
     });
     recordGeneratedReport({
       title: `Resumo Executivo — ${mapFilters.state === 'Todos' ? 'Amazônia Legal' : STATE_NAMES[mapFilters.state]}`,
@@ -331,7 +332,7 @@ export const OverviewModule: React.FC = () => {
                 className={`px-3.5 py-1 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
                   mapFilters.period === p
                     ? 'bg-[#139E46] text-white'
-                    : 'text-[#4D5E54] dark:text-[#849B8D] hover:text-[#1A241E] dark:hover:text-white'
+                    : 'text-[#4D5E54] dark:text-[#9FB4A7] hover:text-[#1A241E] dark:hover:text-white'
                 }`}
               >
                 {p}
@@ -386,7 +387,7 @@ export const OverviewModule: React.FC = () => {
                 <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                   Métricas do Território
                 </h2>
-                <span className="text-[11px] font-medium text-[#6C7D72] dark:text-[#849B8D]">
+                <span className="text-[11px] font-medium text-[#6C7D72] dark:text-[#9FB4A7]">
                   Tempo real
                 </span>
               </div>
@@ -438,7 +439,7 @@ export const OverviewModule: React.FC = () => {
                           <p className="text-xs font-bold text-[#1A241E] dark:text-[#F1F6F3] truncate">
                             {row.label} · <AnimatedNumber value={row.value} suffix={row.suffix} />
                           </p>
-                          <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D] truncate">
+                          <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7] truncate">
                             {row.sub}
                           </p>
                         </div>
@@ -467,7 +468,7 @@ export const OverviewModule: React.FC = () => {
                   <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                     Atividades Recentes
                   </h2>
-                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                     Focos diários vs. média histórica
                   </p>
                 </div>
@@ -597,7 +598,7 @@ export const OverviewModule: React.FC = () => {
                           <p className="text-xs font-bold text-[#1A241E] dark:text-[#F1F6F3] truncate">
                             {cat.name}
                           </p>
-                          <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                          <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                             {cat.value} ocorrências
                           </p>
                         </div>
@@ -674,7 +675,7 @@ export const OverviewModule: React.FC = () => {
                 <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                   Notificações e Cobertura
                 </h2>
-                <p className="text-xs text-[#6C7D72] dark:text-[#849B8D]">
+                <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
                   Integridade das camadas ativas e alertas recentes
                 </p>
 
@@ -734,7 +735,7 @@ export const OverviewModule: React.FC = () => {
                 <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
                   Mapa Satélite Interativo da Amazônia
                 </h2>
-                <p className="text-xs text-[#6C7D72] dark:text-[#849B8D]">
+                <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
                   Alterne entre satélite real, híbrido ou relevo — clique em qualquer foco para detalhar
                 </p>
               </div>

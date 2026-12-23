@@ -175,7 +175,7 @@ export const SettingsModule: React.FC = () => {
             <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
               Status das integrações geoespaciais
             </h2>
-            <p className="text-xs text-[#6C7D72] dark:text-[#849B8D]">
+            <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
               Variáveis verificadas via ambiente de build sem exposição de credenciais no navegador.
             </p>
           </div>
@@ -186,7 +186,7 @@ export const SettingsModule: React.FC = () => {
             <div key={item.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div>
                 <p className="font-semibold text-[#1A241E] dark:text-[#F1F6F3]">{item.name}</p>
-                <p className="text-[#6C7D72] dark:text-[#849B8D] font-mono text-[11px]">
+                <p className="text-[#6C7D72] dark:text-[#9FB4A7] font-mono text-[11px]">
                   {item.envVar} · Latência: {item.latency}
                 </p>
               </div>

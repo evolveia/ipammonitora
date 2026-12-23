@@ -290,25 +290,25 @@ export const FireMonitorModule: React.FC = () => {
 
         <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="ipam-card-reveal rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] px-4 py-3">
-            <span className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">Focos</span>
+            <span className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">Focos</span>
             <p className="text-lg font-bold text-[#1A241E] dark:text-[#F1F6F3]">
               <AnimatedNumber value={filtered.length} />
             </p>
           </div>
           <div className="ipam-card-reveal rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] px-4 py-3" style={{ animationDelay: '50ms' }}>
-            <span className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">Críticos</span>
+            <span className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">Críticos</span>
             <p className="text-lg font-bold text-[#EF4444]">
               <AnimatedNumber value={criticalCount} />
             </p>
           </div>
           <div className="ipam-card-reveal rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] px-4 py-3" style={{ animationDelay: '90ms' }}>
-            <span className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">Área total</span>
+            <span className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">Área total</span>
             <p className="text-lg font-bold text-[#F59E0B]">
               <AnimatedNumber value={totalArea} suffix=" ha" />
             </p>
           </div>
           <div className="ipam-card-reveal rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] px-4 py-3" style={{ animationDelay: '130ms' }}>
-            <span className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">FRP médio</span>
+            <span className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">FRP médio</span>
             <p className="text-lg font-bold text-[#139E46]">
               <AnimatedNumber value={avgFrp} decimals={1} suffix=" MW" />
             </p>
@@ -440,7 +440,7 @@ export const FireMonitorModule: React.FC = () => {
             <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
               Vetores estimados de propagação (vento em 10m)
             </h2>
-            <p className="text-xs text-[#6C7D72] dark:text-[#849B8D] mb-4">
+            <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7] mb-4">
               Projeção direcional de avanço das frentes de fogo nas próximas 6 a 12 horas
             </p>
             <div className="relative rounded-2xl overflow-hidden bg-[#0D2417] border border-[#1F3D2B] h-72">
@@ -490,7 +490,7 @@ export const FireMonitorModule: React.FC = () => {
                     <p className="font-semibold text-[#1A241E] dark:text-[#F1F6F3] truncate">
                       {item.municipality} / {item.state}
                     </p>
-                    <p className="text-[#6C7D72] dark:text-[#849B8D]">
+                    <p className="text-[#6C7D72] dark:text-[#9FB4A7]">
                       Direção {item.windDirectionLabel} ({item.windDirectionDeg}°)
                     </p>
                   </div>
@@ -528,7 +528,7 @@ export const FireMonitorModule: React.FC = () => {
                       style={{ width: `${pct}%`, backgroundColor: SEVERITY_META[item.severity].color }}
                     />
                   </div>
-                  <p className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                     {item.municipality}/{item.state} · {item.category} · {item.fuelType}
                   </p>
                 </div>
@@ -592,7 +592,7 @@ export const FireMonitorModule: React.FC = () => {
             <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
               Comparador temporal: Antes / Durante / Depois
             </h2>
-            <p className="text-xs text-[#6C7D72] dark:text-[#849B8D]">
+            <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
               Arraste o controle deslizante para comparar a evolução da cicatriz na Gleba Triunfo do Xingu (PA)
             </p>
           </div>
@@ -603,7 +603,7 @@ export const FireMonitorModule: React.FC = () => {
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
                 comparePhase === 'antes-durante'
                   ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
-                  : 'text-[#4D5E54] dark:text-[#849B8D]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7]'
               }`}
             >
               Antes / Durante
@@ -614,7 +614,7 @@ export const FireMonitorModule: React.FC = () => {
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
                 comparePhase === 'durante-depois'
                   ? 'bg-white dark:bg-[#142B1E] text-[#1A241E] dark:text-white'
-                  : 'text-[#4D5E54] dark:text-[#849B8D]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7]'
               }`}
             >
               Durante / Depois

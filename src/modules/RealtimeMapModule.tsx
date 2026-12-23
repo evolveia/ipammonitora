@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
+  AlertTriangle,
   Download,
   Flame,
   Globe2,
@@ -24,13 +25,7 @@ import {
   getApiIntegrationStatus,
 } from '../services/amazonData';
 import { BASEMAP_OPTIONS, attachBasemapLayers } from '../services/mapBasemaps';
-import {
-  VERIFIED_ENDPOINTS,
-  fetchLiveConservationUnitsSummary,
-  fetchLiveWindVectors,
-  type LiveConservationSummary,
-  type LiveWindVector,
-} from '../services/liveDataService';
+import { VERIFIED_ENDPOINTS } from '../services/liveDataService';
 import { downloadCsvFile, downloadJsonFile } from '../services/pdfReportService';
 import type { BasemapStyle, FireHotspot, MapLayerIds, TimeRange } from '../types';
 
@@ -39,6 +34,15 @@ function windColor(speedKmh: number): string {
   if (speedKmh >= 16) return '#F59E0B';
   if (speedKmh >= 9) return '#38BDF8';
   return '#5CE08C';
+}
+
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export const RealtimeMapModule: React.FC = () => {
@@ -57,6 +61,19 @@ export const RealtimeMapModule: React.FC = () => {
     resolvedTheme,
     pushToast,
     addAuditEntry,
+    settings,
+    liveAirStations,
+    airStatus,
+    liveWinds,
+    windStatus,
+    ucGeoJson,
+    ucSummary,
+    firmsLiveActive,
+    firmsLiveCount,
+    lastLiveSync,
+    refreshingLive,
+    alertSummary,
+    syncLiveFeeds,
   } = useApp();
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -75,54 +92,10 @@ export const RealtimeMapModule: React.FC = () => {
 
   const [selectedSpot, setSelectedSpot] = useState<FireHotspot | null>(null);
   const [layerDrawerOpen, setLayerDrawerOpen] = useState(true);
-  const [lastSync, setLastSync] = useState('Sincronizando...');
-  const [refreshing, setRefreshing] = useState(false);
-  const [liveWinds, setLiveWinds] = useState<LiveWindVector[]>([]);
-  const [windStatus, setWindStatus] = useState<'loading' | 'live' | 'fallback'>('loading');
-  const [ucSummary, setUcSummary] = useState<LiveConservationSummary | null>(null);
 
   const filteredHotspots = useFilteredHotspots(mapFilters);
   const apiStatus = useMemo(() => getApiIntegrationStatus(), []);
-
-  const syncLiveFeeds = useRef<(force?: boolean) => Promise<void>>(async () => {});
-  syncLiveFeeds.current = async (force = false) => {
-    setRefreshing(true);
-    try {
-      const [windRes, ucRes] = await Promise.allSettled([
-        fetchLiveWindVectors(force),
-        fetchLiveConservationUnitsSummary(force),
-      ]);
-
-      if (windRes.status === 'fulfilled' && windRes.value.length > 0) {
-        setLiveWinds(windRes.value);
-        setWindStatus('live');
-      } else {
-        setWindStatus('fallback');
-      }
-
-      if (ucRes.status === 'fulfilled') {
-        setUcSummary(ucRes.value);
-      }
-
-      const now = new Date();
-      setLastSync(
-        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
-      );
-      if (force) {
-        const windLabel =
-          windRes.status === 'fulfilled'
-            ? `${windRes.value.length} vetores de vento reais (Open-Meteo)`
-            : 'vento em contingência local';
-        pushToast('Camadas reais atualizadas', `${windLabel} · NASA GIBS e INPE WMS ativos.`, 'success');
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    void syncLiveFeeds.current(false);
-  }, []);
+  const airStations = liveAirStations.length > 0 ? liveAirStations : AIR_QUALITY_STATIONS;
 
   const availableMunicipalities = useMemo(() => {
     const list = hotspots
@@ -292,6 +265,48 @@ export const RealtimeMapModule: React.FC = () => {
     group.clearLayers();
 
     if (activeLayers.publicForests) {
+      // Real clickable INPE TerraBrasilis Conservation Unit polygons (GeoJSON)
+      if (ucGeoJson && ucGeoJson.features.length > 0) {
+        const ucLayer = L.geoJSON(ucGeoJson as unknown as GeoJSON.GeoJsonObject, {
+          style: () => ({
+            color: '#10B981',
+            weight: 1.8,
+            dashArray: '5 4',
+            fillColor: '#139E46',
+            fillOpacity: 0.14,
+          }),
+          onEachFeature: (feature, layer) => {
+            const p = (feature?.properties ?? {}) as Record<string, unknown>;
+            const nome = escapeHtml(p.nome || 'Unidade de Conservação');
+            const categoria = escapeHtml(p.categoria || 'UC');
+            const grupo = escapeHtml(p.grupo || '—');
+            const esfera = escapeHtml(p.esfera || '—');
+            const anoCria = escapeHtml(p.ano_cria || '—');
+
+            layer.bindPopup(
+              `<div style="padding:10px 12px;font-size:12px;line-height:1.45;min-width:210px;">
+                <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#139E46;letter-spacing:0.04em;">INPE TerraBrasilis · ${esfera}</div>
+                <div style="font-weight:700;margin-top:2px;">${nome}</div>
+                <div style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;opacity:0.88;">
+                  <span><strong>Categoria:</strong> ${categoria}</span>
+                  <span><strong>Criação:</strong> ${anoCria}</span>
+                  <span style="grid-column:1 / -1;"><strong>Grupo:</strong> ${grupo}</span>
+                </div>
+              </div>`,
+            );
+            layer.on('mouseover', () => {
+              if ('setStyle' in layer && typeof layer.setStyle === 'function') {
+                layer.setStyle({ weight: 2.8, fillOpacity: 0.28, color: '#34D399' });
+              }
+            });
+            layer.on('mouseout', () => {
+              ucLayer.resetStyle(layer);
+            });
+          },
+        });
+        ucLayer.addTo(group);
+      }
+
       publicForests.forEach((fp) => {
         if (mapFilters.state !== 'Todos' && fp.state !== mapFilters.state) return;
         const radius = Math.sqrt(fp.areaHa) * 42;
@@ -301,7 +316,7 @@ export const RealtimeMapModule: React.FC = () => {
           weight: 2,
           dashArray: '6 5',
           fillColor: '#139E46',
-          fillOpacity: 0.2,
+          fillOpacity: 0.16,
         })
           .bindTooltip(`${fp.name} · ${fp.areaHa.toLocaleString('pt-BR')} ha`, { direction: 'top' })
           .addTo(group);
@@ -309,24 +324,39 @@ export const RealtimeMapModule: React.FC = () => {
     }
 
     if (activeLayers.airQuality) {
-      AIR_QUALITY_STATIONS.forEach((st) => {
+      airStations.forEach((st) => {
         if (mapFilters.state !== 'Todos' && st.state !== mapFilters.state) return;
-        const color = st.aqi >= 180 ? '#EF4444' : st.aqi >= 150 ? '#38BDF8' : st.aqi >= 100 ? '#F59E0B' : '#10B981';
+        const isAlert = st.aqi >= 150 || st.pm25 >= 35;
+        const color =
+          st.aqi >= 180 ? '#EF4444' : st.aqi >= 150 ? '#F97316' : st.aqi >= 100 ? '#F59E0B' : '#10B981';
         L.circle([st.lat, st.lng], {
-          radius: 98000,
-          color: 'transparent',
+          radius: isAlert ? 112000 : 88000,
+          color: isAlert ? color : 'transparent',
+          weight: isAlert ? 1.5 : 0,
           fillColor: color,
-          fillOpacity: 0.26,
+          fillOpacity: isAlert ? 0.24 : 0.16,
         }).addTo(group);
 
+        const pm10Val = 'pm10' in st ? Number(st.pm10) : null;
+        const coVal = 'co' in st ? Number(st.co) : null;
+
         L.circleMarker([st.lat, st.lng], {
-          radius: 7,
+          radius: isAlert ? 8.5 : 7,
           color: '#FFFFFF',
           weight: 2,
-          fillColor: '#38BDF8',
-          fillOpacity: 0.95,
+          fillColor: color,
+          fillOpacity: 0.96,
         })
-          .bindTooltip(`${st.city}/${st.state} · AQI ${st.aqi} · PM2.5 ${st.pm25} µg/m³`, { direction: 'top' })
+          .bindTooltip(
+            `<div style="padding:6px 9px;font-size:11px;line-height:1.45;">
+              <strong>${escapeHtml(st.city)}/${escapeHtml(st.state)} · ${escapeHtml(st.category)}</strong><br/>
+              AQI <strong>${st.aqi}</strong> · PM2.5 <strong>${st.pm25} µg/m³</strong>${
+                pm10Val !== null ? ` · PM10 ${pm10Val}` : ''
+              }${coVal !== null ? `<br/>CO: ${coVal} µg/m³` : ''}<br/>
+              <span style="opacity:0.75;">${escapeHtml(st.updatedAt)} · ${escapeHtml(st.source)}</span>
+            </div>`,
+            { direction: 'top' },
+          )
           .addTo(group);
       });
     }
@@ -413,10 +443,10 @@ export const RealtimeMapModule: React.FC = () => {
         map.fitBounds(bounds.pad(0.45), { maxZoom: 8, duration: 0.45 });
       }
     }
-  }, [activeLayers, filteredHotspots, publicForests, mapFilters.state, liveWinds, windStatus]);
+  }, [activeLayers, filteredHotspots, publicForests, mapFilters.state, liveWinds, windStatus, ucGeoJson, airStations]);
 
   const handleRefresh = () => {
-    void syncLiveFeeds.current(true);
+    void syncLiveFeeds(true);
   };
 
   const handleExportCsv = () => {
@@ -465,10 +495,10 @@ export const RealtimeMapModule: React.FC = () => {
       id: 'publicForests',
       label: 'Florestas Públicas (FPND / UCs)',
       desc: ucSummary
-        ? `WMS Amazônia Legal + ${ucSummary.totalSampled} UCs WFS + FPND`
+        ? `WMS Amazônia Legal + ${ucSummary.totalSampled} polígonos clicáveis (INPE GeoJSON)`
         : 'WMS UCs Amazônia Legal + FPND cadastral',
-      latency: 'OGC oficial',
-      liveTag: ucSummary ? 'Ao vivo' : 'WMS',
+      latency: 'OGC / GeoJSON',
+      liveTag: ucGeoJson ? 'GeoJSON real' : 'WMS',
       icon: Trees,
     },
     {
@@ -485,20 +515,26 @@ export const RealtimeMapModule: React.FC = () => {
     {
       id: 'firmsActive',
       label: 'NASA FIRMS (VIIRS 375m / MODIS)',
-      desc: 'Focos ativos (WMS via chave + base local)',
+      desc: firmsLiveActive
+        ? `${firmsLiveCount} focos orbitais via proxy /api/firms`
+        : 'Proxy /api/firms pronto + base local ativa',
       latency: '15 min',
-      liveTag: import.meta.env.VITE_FIRMS_MAP_KEY ? 'Ao vivo' : undefined,
+      liveTag: firmsLiveActive
+        ? 'Ao vivo · Serverless'
+        : import.meta.env.VITE_FIRMS_MAP_KEY
+          ? 'Ao vivo'
+          : undefined,
       icon: Flame,
     },
     {
       id: 'airQuality',
-      label: 'Qualidade do Ar / Fumaça',
-      desc: 'Estações PM2.5 / AQI (tiles via chave)',
-      latency: '15 min',
-      liveTag:
-        import.meta.env.VITE_WAQI_TOKEN || import.meta.env.VITE_GOOGLE_MAPS_API_KEY
-          ? 'Ao vivo'
-          : undefined,
+      label: 'Qualidade do Ar / PM2.5',
+      desc:
+        airStatus === 'live'
+          ? `Open-Meteo AQ · ${liveAirStations.length} estações (AQI, PM2.5, CO)`
+          : 'Estações PM2.5 / AQI de contingência',
+      latency: airStatus === 'live' ? 'Tempo real' : 'Contingência',
+      liveTag: airStatus === 'live' ? 'Ao vivo · Open-Meteo' : undefined,
       icon: Wind,
     },
   ];
@@ -521,7 +557,10 @@ export const RealtimeMapModule: React.FC = () => {
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#4D5E54] dark:text-[#B7C9BE]">
             {filteredHotspots.length} ocorrências visíveis · Base:{' '}
-            {BASEMAP_OPTIONS.find((b) => b.id === basemapStyle)?.shortLabel} · Sincronizado: {lastSync}
+            {BASEMAP_OPTIONS.find((b) => b.id === basemapStyle)?.shortLabel} · Sincronizado: {lastLiveSync}{' '}
+            <span className="text-[#139E46] dark:text-[#5CE08C] font-medium">
+              (Auto · {settings.refreshMinutes} min)
+            </span>
           </p>
         </div>
 
@@ -533,7 +572,7 @@ export const RealtimeMapModule: React.FC = () => {
               className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer ${
                 mapMode === 'simplificado'
                   ? 'bg-white dark:bg-[#0D2417] text-[#1A241E] dark:text-white'
-                  : 'text-[#4D5E54] dark:text-[#849B8D]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7]'
               }`}
             >
               Simplificado
@@ -544,7 +583,7 @@ export const RealtimeMapModule: React.FC = () => {
               className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer ${
                 mapMode === 'cientifico'
                   ? 'bg-white dark:bg-[#0D2417] text-[#1A241E] dark:text-white'
-                  : 'text-[#4D5E54] dark:text-[#849B8D]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7]'
               }`}
             >
               Científico
@@ -561,11 +600,11 @@ export const RealtimeMapModule: React.FC = () => {
           <button
             type="button"
             onClick={handleRefresh}
-            disabled={refreshing}
+            disabled={refreshingLive}
             className="h-9 px-3 rounded-xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs font-semibold text-[#1A241E] dark:text-[#F1F6F3] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#139E46]' : ''}`} />
-            {refreshing ? 'Atualizando...' : 'Atualizar'}
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshingLive ? 'animate-spin text-[#139E46]' : ''}`} />
+            {refreshingLive ? 'Atualizando...' : 'Atualizar'}
           </button>
           <button
             type="button"
@@ -577,6 +616,40 @@ export const RealtimeMapModule: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Live threshold alerts banner */}
+      {alertSummary.totalAlerts > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl bg-red-500/8 dark:bg-red-500/12 border border-red-500/25 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs"
+        >
+          <span className="inline-flex items-center gap-1.5 font-bold text-red-700 dark:text-red-300">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            Limiares excedidos ({alertSummary.totalAlerts}):
+          </span>
+          {alertSummary.criticalHotspotsCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-700 dark:text-red-300 font-semibold tabular-nums">
+              {alertSummary.criticalHotspotsCount} foco(s) crítico(s)
+            </span>
+          )}
+          {alertSummary.highAqiCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold tabular-nums">
+              {alertSummary.highAqiCount} est. AQI ≥ 150 (máx {alertSummary.maxAqi})
+            </span>
+          )}
+          {alertSummary.highPm25Count > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-800 dark:text-sky-300 font-semibold tabular-nums">
+              {alertSummary.highPm25Count} est. PM2.5 ≥ 35 (máx {alertSummary.maxPm25} µg/m³)
+            </span>
+          )}
+          {alertSummary.highGustCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-800 dark:text-orange-300 font-semibold tabular-nums">
+              {alertSummary.highGustCount} rajada(s) ≥ 30 km/h (máx {alertSummary.maxGustKmh})
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Filter toolbar */}
       <div className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -628,7 +701,7 @@ export const RealtimeMapModule: React.FC = () => {
               className={`flex-1 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 mapFilters.period === p.id
                   ? 'bg-white dark:bg-[#142B1E] text-[#139E46]'
-                  : 'text-[#4D5E54] dark:text-[#849B8D]'
+                  : 'text-[#4D5E54] dark:text-[#9FB4A7]'
               }`}
             >
               {p.label}
@@ -716,7 +789,7 @@ export const RealtimeMapModule: React.FC = () => {
             <div className="absolute top-3 right-3 z-[400] w-72 max-w-[calc(100%-1.5rem)] rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] shadow-xl p-4 animate-ipam-enter">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-mono text-[#6C7D72] dark:text-[#849B8D]">
+                  <p className="text-[11px] font-mono text-[#6C7D72] dark:text-[#9FB4A7]">
                     {selectedSpot.code} · {selectedSpot.sensor}
                   </p>
                   <h3 className="text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3]">
@@ -738,25 +811,25 @@ export const RealtimeMapModule: React.FC = () => {
 
               <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs pt-3 border-t border-[#DCE5DF] dark:border-[#1F3D2B]">
                 <div>
-                  <span className="text-[#6C7D72] dark:text-[#849B8D] block">FRP</span>
+                  <span className="text-[#6C7D72] dark:text-[#9FB4A7] block">FRP</span>
                   <strong className="font-semibold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
                     {selectedSpot.frp.toFixed(1)} MW
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#6C7D72] dark:text-[#849B8D] block">Confiança</span>
+                  <span className="text-[#6C7D72] dark:text-[#9FB4A7] block">Confiança</span>
                   <strong className="font-semibold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
                     {selectedSpot.confidence}%
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#6C7D72] dark:text-[#849B8D] block">Área estimada</span>
+                  <span className="text-[#6C7D72] dark:text-[#9FB4A7] block">Área estimada</span>
                   <strong className="font-semibold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
                     {selectedSpot.areaHa.toLocaleString('pt-BR')} ha
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#6C7D72] dark:text-[#849B8D] block">Qualidade do Ar</span>
+                  <span className="text-[#6C7D72] dark:text-[#9FB4A7] block">Qualidade do Ar</span>
                   <strong className="font-semibold tabular-nums text-[#1A241E] dark:text-[#F1F6F3]">
                     {selectedSpot.aqi} AQI
                   </strong>
@@ -764,7 +837,7 @@ export const RealtimeMapModule: React.FC = () => {
               </div>
 
               <div className="mt-3 pt-2.5 border-t border-[#DCE5DF] dark:border-[#1F3D2B] flex items-center justify-between">
-                <span className="text-[11px] text-[#6C7D72] dark:text-[#849B8D]">
+                <span className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
                   {selectedSpot.source} · {selectedSpot.detectedAt}
                 </span>
                 <button
@@ -800,7 +873,7 @@ export const RealtimeMapModule: React.FC = () => {
                     }`}
                   >
                     <p>{bm.label}</p>
-                    <p className="text-[10px] font-normal text-[#6C7D72] dark:text-[#849B8D]">
+                    <p className="text-[10px] font-normal text-[#6C7D72] dark:text-[#9FB4A7]">
                       {bm.description}
                     </p>
                   </button>
@@ -843,7 +916,7 @@ export const RealtimeMapModule: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[10px] text-[#6C7D72] dark:text-[#849B8D]">
+                        <p className="mt-0.5 text-[10px] text-[#6C7D72] dark:text-[#9FB4A7]">
                           {layer.desc} · {layer.latency}
                         </p>
                       </div>
@@ -863,7 +936,7 @@ export const RealtimeMapModule: React.FC = () => {
                   <div key={api.id} className="rounded-xl bg-[#F4F7F5] dark:bg-[#0D2417] p-2.5 text-[11px] space-y-0.5">
                     <p className="font-semibold text-[#1A241E] dark:text-[#F1F6F3]">{api.name}</p>
                     <p className="text-[#4D5E54] dark:text-[#B7C9BE]">{api.mode}</p>
-                    <p className="font-mono text-[10px] text-[#6C7D72] dark:text-[#849B8D] truncate">
+                    <p className="font-mono text-[10px] text-[#6C7D72] dark:text-[#9FB4A7] truncate">
                       {api.endpoint}
                     </p>
                   </div>
