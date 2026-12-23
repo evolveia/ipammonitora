@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import ipamLogoPng from '../assets/logo-ipam-pdf.png?inline';
 import { AIR_QUALITY_STATIONS, STATE_NAMES } from './amazonData';
 import type {
   AirQualityStation,
@@ -81,32 +82,47 @@ export function exportExecutivePdf(payload: PdfReportPayload): {
       ? Math.round(filteredAir.reduce((sum, s) => sum + s.aqi, 0) / filteredAir.length)
       : 0;
 
-  // Institutional dark green header banner
+  // Institutional dark green header banner with official IPAM Amazônia logo badge
   doc.setFillColor(13, 36, 23);
-  doc.rect(0, 0, pageWidth, 34, 'F');
+  doc.rect(0, 0, pageWidth, 36, 'F');
   doc.setFillColor(19, 158, 70);
-  doc.rect(0, 34, pageWidth, 2, 'F');
+  doc.rect(0, 36, pageWidth, 2, 'F');
 
+  // Crisp white rounded badge framing the official IPAM color logo (aspect 280 x 327)
+  const badgeX = 14;
+  const badgeY = 5.5;
+  const badgeW = 24;
+  const badgeH = 25;
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(badgeX, badgeY, badgeW, badgeH, 2.5, 2.5, 'F');
+  try {
+    doc.addImage(ipamLogoPng, 'PNG', badgeX + 3.2, badgeY + 2, 17.6, 20.6, undefined, 'FAST');
+  } catch {
+    // Graceful fallback if image decoding fails in unusual browser contexts
+  }
+
+  const headerTextX = badgeX + badgeW + 6;
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17);
-  doc.text('IPAM Monitora', 14, 15);
+  doc.setFontSize(16.5);
+  doc.text('IPAM Monitora', headerTextX, 15);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9.2);
   doc.setTextColor(183, 201, 190);
-  doc.text('Relatório Executivo — Monitoramento do Fogo, Qualidade do Ar e Florestas Públicas', 14, 22);
+  doc.text('Relatório Executivo — Monitoramento do Fogo, Qualidade do Ar e Florestas Públicas', headerTextX, 21.5);
+  doc.setFontSize(8.2);
   doc.text(
     `Escopo: ${
       payload.stateScope === 'Todos'
         ? 'Amazônia Legal (Todos os estados)'
         : `${payload.stateScope} — ${STATE_NAMES[payload.stateScope] || payload.stateScope}`
-    }  |  Janela: ${PERIOD_LABELS[payload.period]}  |  Emitido em: ${nowStr}`,
-    14,
-    28.5,
+    }  |  Janela: ${PERIOD_LABELS[payload.period]}  |  Emitido: ${nowStr}`,
+    headerTextX,
+    27.8,
   );
 
-  let y = 45;
+  let y = 47;
 
   // Report title & notes
   doc.setTextColor(13, 36, 23);

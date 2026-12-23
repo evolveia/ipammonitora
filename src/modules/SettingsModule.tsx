@@ -16,7 +16,7 @@ export const SettingsModule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-ipam-enter max-w-5xl">
+    <div className="w-full space-y-6 animate-ipam-enter">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1A241E] dark:text-[#F1F6F3]">
           Configurações
@@ -26,8 +26,9 @@ export const SettingsModule: React.FC = () => {
         </p>
       </div>
 
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Appearance & Map defaults */}
-      <section className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-6 space-y-6">
+      <section className="xl:col-span-7 rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <h2 className="text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3] mb-2">
@@ -168,7 +169,7 @@ export const SettingsModule: React.FC = () => {
       </section>
 
       {/* Integration status panel (never exposing secret values) */}
-      <section className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-6 space-y-4">
+      <section className="xl:col-span-5 rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-6 space-y-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-[#139E46]" />
           <div>
@@ -207,6 +208,7 @@ export const SettingsModule: React.FC = () => {
           ))}
         </div>
       </section>
+      </div>
     </div>
   );
 };

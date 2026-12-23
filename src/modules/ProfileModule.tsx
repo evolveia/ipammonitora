@@ -252,7 +252,7 @@ export const ProfileModule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-ipam-enter max-w-5xl">
+    <div className="w-full space-y-6 animate-ipam-enter">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1A241E] dark:text-[#F1F6F3]">
           Perfil do Usuário
@@ -352,76 +352,82 @@ export const ProfileModule: React.FC = () => {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Editable profile data (including Name and Email) */}
         <form
           onSubmit={handleSaveProfile}
-          className="ipam-surface lg:col-span-6 rounded-[24px] p-6 space-y-4"
+          className="ipam-surface lg:col-span-7 rounded-[24px] p-6 flex flex-col justify-between gap-4"
         >
-          <h3 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
-            Dados cadastrais
-          </h3>
-          <div>
-            <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
-              Nome completo
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3] focus:outline-none focus:ring-2 focus:ring-[#139E46]/35"
-            />
+          <div className="space-y-4">
+            <h3 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+              Dados cadastrais
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
+                  Nome completo
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3] focus:outline-none focus:ring-2 focus:ring-[#139E46]/35"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
+                  E-mail
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3] focus:outline-none focus:ring-2 focus:ring-[#139E46]/35"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
+                  Instituição
+                </label>
+                <input
+                  type="text"
+                  value={institution}
+                  onChange={(e) => setInstitution(e.target.value)}
+                  className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
+                  Cargo / Atuação
+                </label>
+                <input
+                  type="text"
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3]"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
+              Escopo do perfil atual: {ROLE_DESCRIPTIONS[user.role]}
+            </p>
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
-              E-mail
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3] focus:outline-none focus:ring-2 focus:ring-[#139E46]/35"
-            />
+            <button
+              type="submit"
+              className="h-10 px-5 rounded-full bg-[#139E46] hover:bg-[#0F843A] text-white text-xs font-semibold cursor-pointer transition-colors"
+            >
+              Salvar alterações
+            </button>
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
-              Instituição
-            </label>
-            <input
-              type="text"
-              value={institution}
-              onChange={(e) => setInstitution(e.target.value)}
-              className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1.5 text-[#1A241E] dark:text-[#F1F6F3]">
-              Cargo / Atuação
-            </label>
-            <input
-              type="text"
-              value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}
-              className="w-full h-11 px-4 rounded-2xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs text-[#1A241E] dark:text-[#F1F6F3]"
-            />
-          </div>
-          <p className="text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">
-            Escopo do perfil atual: {ROLE_DESCRIPTIONS[user.role]}
-          </p>
-          <button
-            type="submit"
-            className="h-10 px-5 rounded-full bg-[#139E46] hover:bg-[#0F843A] text-white text-xs font-semibold cursor-pointer transition-colors"
-          >
-            Salvar alterações
-          </button>
         </form>
 
         {/* Password change */}
         <form
           onSubmit={handlePasswordChange}
-          className="ipam-surface lg:col-span-6 rounded-[24px] p-6 space-y-4"
+          className="ipam-surface lg:col-span-5 rounded-[24px] p-6 space-y-4"
         >
           <h3 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
             Segurança e troca de senha
@@ -469,31 +475,32 @@ export const ProfileModule: React.FC = () => {
         </form>
       </div>
 
-      {/* Audit history */}
-      <section className="ipam-surface rounded-[24px] p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <History className="h-4 w-4 text-[#139E46]" />
-          <h3 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
-            Histórico recente de ações
-          </h3>
-        </div>
-        <div className="divide-y divide-[#DCE5DF] dark:divide-[#1F3D2B]">
-          {auditLog.map((entry) => (
-            <div key={entry.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
-              <span className="text-[#1A241E] dark:text-[#F1F6F3] font-medium">{entry.action}</span>
-              <span className="text-[#6C7D72] dark:text-[#9FB4A7] tabular-nums shrink-0">
-                {entry.module} · {entry.timestamp}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Bottom balanced full-width grid: Audit history + Institutional cards & Logout */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <section className="ipam-surface xl:col-span-7 rounded-[24px] p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <History className="h-4 w-4 text-[#139E46]" />
+            <h3 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+              Histórico recente de ações
+            </h3>
+          </div>
+          <div className="divide-y divide-[#DCE5DF] dark:divide-[#1F3D2B]">
+            {auditLog.map((entry) => (
+              <div key={entry.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
+                <span className="text-[#1A241E] dark:text-[#F1F6F3] font-medium">{entry.action}</span>
+                <span className="text-[#6C7D72] dark:text-[#9FB4A7] tabular-nums shrink-0">
+                  {entry.module} · {entry.timestamp}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      {/* Termos de Uso, Política de Privacidade e Canal de Denúncia */}
-      <section className="space-y-3" aria-label="Documentos institucionais e canal de denúncia">
-        <h3 className="text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3] px-1">
-          Transparência, Termos e Segurança
-        </h3>
+        {/* Termos de Uso, Política de Privacidade e Canal de Denúncia */}
+        <section className="xl:col-span-5 space-y-3" aria-label="Documentos institucionais e canal de denúncia">
+          <h3 className="text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3] px-1">
+            Transparência, Termos e Segurança
+          </h3>
 
         <button
           type="button"
@@ -576,7 +583,8 @@ export const ProfileModule: React.FC = () => {
             Sair da Plataforma
           </button>
         </div>
-      </section>
+        </section>
+      </div>
 
       {/* Modal: Termos de Uso */}
       {activeModal === 'terms' && (

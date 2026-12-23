@@ -13,15 +13,22 @@ import {
   X,
 } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import propagacaoSateliteImg from '../assets/images/propagacao-satelite.jpg';
+import temporalAntesImg from '../assets/images/temporal-antes.jpg';
+import temporalDepoisImg from '../assets/images/temporal-depois.jpg';
+import temporalDuranteImg from '../assets/images/temporal-durante.jpg';
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { useApp } from '../contexts/AppContext';
@@ -40,6 +47,8 @@ export const FireMonitorModule: React.FC = () => {
     applyFilterAndOpenMap,
     resolvedTheme,
     pushToast,
+    liveWinds,
+    windStatus,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<FireTab>('deteccao');
@@ -202,12 +211,91 @@ export const FireMonitorModule: React.FC = () => {
     [filtered],
   );
 
+  // Operational wind & fire-spread dataset blending live Open-Meteo winds with active fronts
+  const windFronts = useMemo(() => {
+    const useLive = liveWinds.length > 0 && stateFilter === 'Todos';
+    const baseList = useLive
+      ? [...liveWinds]
+          .sort((a, b) => b.gustKmh - a.gustKmh)
+          .slice(0, 6)
+          .map((w) => ({
+            id: w.id,
+            name: w.label,
+            state: w.state,
+            directionLabel: w.cardinal,
+            directionDeg: w.directionDeg,
+            speedKmh: w.speedKmh,
+            gustKmh: w.gustKmh,
+            baseAreaHa: Math.max(240, Math.round(w.gustKmh * 28)),
+          }))
+      : topPropagating.map((item) => ({
+          id: item.id,
+          name: item.municipality,
+          state: item.state,
+          directionLabel: item.windDirectionLabel,
+          directionDeg: item.windDirectionDeg,
+          speedKmh: item.windSpeedKmh,
+          gustKmh: Math.round(item.windSpeedKmh * 1.38 * 10) / 10,
+          baseAreaHa: item.areaHa,
+        }));
+
+    return baseList.map((f) => {
+      const spreadRateMMin = Math.round((4.5 + f.speedKmh * 0.62 + (f.gustKmh - f.speedKmh) * 0.25) * 10) / 10;
+      const area6hHa = Math.round(f.baseAreaHa + spreadRateMMin * 24.5);
+      const area12hHa = Math.round(f.baseAreaHa + spreadRateMMin * 58.2);
+      const riskLabel = f.gustKmh >= 30 || f.speedKmh >= 24 ? 'Crítico' : f.gustKmh >= 22 || f.speedKmh >= 17 ? 'Alto' : 'Moderado';
+      const riskColor = riskLabel === 'Crítico' ? '#EF4444' : riskLabel === 'Alto' ? '#F59E0B' : '#10B981';
+      return {
+        ...f,
+        shortLabel: `${f.name.slice(0, 12)}/${f.state}`,
+        spreadRateMMin,
+        area6hHa,
+        area12hHa,
+        riskLabel,
+        riskColor,
+      };
+    });
+  }, [liveWinds, stateFilter, topPropagating]);
+
+  const dominantFront = windFronts[0] ?? {
+    id: 'default',
+    name: 'São Félix do Xingu',
+    state: 'PA',
+    directionLabel: 'ONO',
+    directionDeg: 285,
+    speedKmh: 24,
+    gustKmh: 33,
+    baseAreaHa: 1120,
+    shortLabel: 'SFX/PA',
+    spreadRateMMin: 21.6,
+    area6hHa: 1649,
+    area12hHa: 2377,
+    riskLabel: 'Alto',
+    riskColor: '#F59E0B',
+  };
+
+  // Cumulative fire-front expansion projection (0h -> +12h)
+  const expansionProjectionData = useMemo(() => {
+    const baseHa = Math.max(320, topPropagating.reduce((s, h) => s + h.areaHa, 0) || 1840);
+    const speed = dominantFront.speedKmh;
+    const gust = dominantFront.gustKmh;
+    return [0, 2, 4, 6, 8, 10, 12].map((hr) => {
+      const sustainedFactor = Math.pow(hr / 12, 1.18) * (0.35 + speed * 0.022);
+      const gustFactor = Math.pow(hr / 12, 1.24) * (0.42 + gust * 0.026);
+      return {
+        hora: hr === 0 ? 'Agora' : `+${hr}h`,
+        areaBase: Math.round(baseHa * (1 + sustainedFactor * 0.52)),
+        areaRajada: Math.round(baseHa * (1 + gustFactor * 0.65)),
+      };
+    });
+  }, [dominantFront.gustKmh, dominantFront.speedKmh, topPropagating]);
+
   const scarRecords = useMemo(
     () => [...filtered].sort((a, b) => b.areaHa - a.areaHa).slice(0, 8),
     [filtered],
   );
 
-  const axisColor = resolvedTheme === 'dark' ? '#849B8D' : '#6C7D72';
+  const axisColor = resolvedTheme === 'dark' ? '#9FB4A7' : '#6C7D72';
   const gridColor = resolvedTheme === 'dark' ? '#1F3D2B' : '#E5ECE7';
   const tooltipStyle = {
     backgroundColor: resolvedTheme === 'dark' ? '#142B1E' : '#FFFFFF',
@@ -226,6 +314,22 @@ export const FireMonitorModule: React.FC = () => {
 
   const leftLabel = comparePhase === 'antes-durante' ? 'Antes · 12 Dez' : 'Durante · 19 Dez';
   const rightLabel = comparePhase === 'antes-durante' ? 'Durante · 19 Dez' : 'Depois · 22 Dez';
+  const leftImage = comparePhase === 'antes-durante' ? temporalAntesImg : temporalDuranteImg;
+  const rightImage = comparePhase === 'antes-durante' ? temporalDuranteImg : temporalDepoisImg;
+  const comparatorMetrics =
+    comparePhase === 'antes-durante'
+      ? [
+          { label: 'Área com fogo ativo', value: '1.865 ha', accent: 'text-[#EF4444]' },
+          { label: 'Frente de chama', value: '6,4 km', accent: 'text-[#F59E0B]' },
+          { label: 'Pluma de fumaça', value: 'Oeste · 18 km', accent: 'text-[#38BDF8]' },
+          { label: 'Vegetação intacta', value: '68,2%', accent: 'text-[#139E46]' },
+        ]
+      : [
+          { label: 'Cicatriz consolidada', value: '2.410 ha', accent: 'text-[#EF4444]' },
+          { label: 'Aumento pós-19 Dez', value: '+29,2%', accent: 'text-[#F59E0B]' },
+          { label: 'Brasas residuais', value: 'Baixa atividade', accent: 'text-[#38BDF8]' },
+          { label: 'Cobertura preservada', value: '59,7%', accent: 'text-[#139E46]' },
+        ];
 
   return (
     <div className="space-y-6 animate-ipam-enter">
@@ -435,73 +539,328 @@ export const FireMonitorModule: React.FC = () => {
       )}
 
       {activeTab === 'trajetoria' && (
-        <section className="ipam-card-reveal grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-5 sm:p-6">
-            <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
-              Vetores estimados de propagação (vento em 10m)
-            </h2>
-            <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7] mb-4">
-              Projeção direcional de avanço das frentes de fogo nas próximas 6 a 12 horas
-            </p>
-            <div className="relative rounded-2xl overflow-hidden bg-[#0D2417] border border-[#1F3D2B] h-72">
-              <svg viewBox="0 0 640 280" className="w-full h-full" role="img" aria-label="Mapa vetorial de propagação do fogo">
-                <defs>
-                  <radialGradient id="fireFront" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#EF4444" stopOpacity="0.85" />
-                    <stop offset="55%" stopColor="#F59E0B" stopOpacity="0.4" />
-                    <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
-                  </radialGradient>
-                </defs>
-                <path d="M0 70 Q180 40 340 85 T640 60" stroke="#1F3D2B" strokeWidth="1.5" fill="none" />
-                <path d="M0 140 Q210 110 380 155 T640 130" stroke="#1F3D2B" strokeWidth="1.5" fill="none" />
-                <path d="M0 210 Q190 185 370 225 T640 198" stroke="#1F3D2B" strokeWidth="1.5" fill="none" />
-                <circle cx="380" cy="142" r="56" fill="url(#fireFront)" />
-                <circle cx="305" cy="112" r="38" fill="url(#fireFront)" />
-                <circle cx="240" cy="162" r="32" fill="url(#fireFront)" />
-                <polygon points="380,142 155,78 140,185" fill="#F59E0B" fillOpacity="0.16" stroke="#F59E0B" strokeDasharray="5 5" strokeWidth="1.5" />
-                {[
-                  [460, 90, 390, 72],
-                  [490, 145, 410, 125],
-                  [445, 202, 365, 182],
-                  [350, 138, 255, 114],
-                  [290, 152, 195, 128],
-                ].map(([x1, y1, x2, y2], idx) => (
-                  <g key={idx} stroke="#38BDF8" strokeWidth="2">
-                    <line x1={x1} y1={y1} x2={x2} y2={y2} />
-                    <circle cx={x2} cy={y2} r="3" fill="#38BDF8" />
-                  </g>
-                ))}
-                <text x="20" y="30" fill="#B7C9BE" fontSize="12" fontWeight="600">
-                  Vento predominante: Oeste / ONO · {topPropagating[0]?.windSpeedKmh || 22} km/h
-                </text>
-              </svg>
-            </div>
-          </div>
+        <div className="ipam-card-reveal space-y-6">
+          <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+            {/* Satellite wind-vector & spread cone canvas */}
+            <div className="xl:col-span-8 rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-5 sm:p-6 flex flex-col">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+                    Vetores estimados de propagação (vento em 10m)
+                  </h2>
+                  <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7]">
+                    Projeção direcional de avanço das frentes de fogo nas próximas 6 a 12 horas sobre base orbital
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-[11px] font-bold bg-[#139E46]/12 text-[#139E46] whitespace-nowrap">
+                  <span className="h-2 w-2 rounded-full bg-[#139E46]" />
+                  {windStatus === 'live' ? 'Ao vivo · Open-Meteo' : 'Contingência local'}
+                </span>
+              </div>
 
-          <div className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3]">
-              <Compass className="h-4 w-4 text-[#139E46]" />
-              Velocidade do vento nas frentes
-            </div>
-            <div className="divide-y divide-[#DCE5DF] dark:divide-[#1F3D2B]">
-              {topPropagating.map((item) => (
-                <div key={item.id} className="py-3 flex items-center justify-between gap-2 text-xs">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-[#1A241E] dark:text-[#F1F6F3] truncate">
-                      {item.municipality} / {item.state}
-                    </p>
-                    <p className="text-[#6C7D72] dark:text-[#9FB4A7]">
-                      Direção {item.windDirectionLabel} ({item.windDirectionDeg}°)
-                    </p>
-                  </div>
-                  <span className="font-bold tabular-nums text-[#38BDF8] shrink-0">
-                    {item.windSpeedKmh} km/h
+              <div className="relative rounded-2xl overflow-hidden bg-[#0D2417] border border-[#1F3D2B] h-72 sm:h-80 lg:h-[340px] flex-1">
+                <img
+                  src={propagacaoSateliteImg}
+                  alt="Base orbital da Amazônia para projeção vetorial do vento"
+                  className="absolute inset-0 w-full h-full object-cover opacity-90"
+                />
+                <div className="absolute inset-0 bg-gradient-to-tr from-[#091810]/70 via-transparent to-[#091810]/45" />
+
+                <svg
+                  viewBox="0 0 640 300"
+                  className="relative z-10 w-full h-full"
+                  role="img"
+                  aria-label="Mapa vetorial de propagação do fogo com cones de 6h e 12h"
+                >
+                  <defs>
+                    <radialGradient id="fireFrontHot" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#EF4444" stopOpacity="0.92" />
+                      <stop offset="48%" stopColor="#F59E0B" stopOpacity="0.52" />
+                      <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+                    </radialGradient>
+                    <linearGradient id="cone12h" x1="100%" y1="50%" x2="0%" y2="50%">
+                      <stop offset="0%" stopColor="#EF4444" stopOpacity="0.34" />
+                      <stop offset="55%" stopColor="#F59E0B" stopOpacity="0.20" />
+                      <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.06" />
+                    </linearGradient>
+                    <marker id="windArrowHead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#38BDF8" />
+                    </marker>
+                  </defs>
+
+                  {/* Cartographic graticule */}
+                  {[60, 120, 180, 240].map((yPos) => (
+                    <line key={`h-${yPos}`} x1="0" y1={yPos} x2="640" y2={yPos} stroke="#5CE08C" strokeOpacity="0.11" strokeDasharray="3 6" />
+                  ))}
+                  {[128, 256, 384, 512].map((xPos) => (
+                    <line key={`v-${xPos}`} x1={xPos} y1="0" x2={xPos} y2="300" stroke="#5CE08C" strokeOpacity="0.11" strokeDasharray="3 6" />
+                  ))}
+
+                  {/* Oriented propagation cones (rotated by downwind vector) */}
+                  <g transform={`rotate(${((dominantFront.directionDeg + 180 - 270 + 360) % 360) * 0.16 - 10} 410 155)`}>
+                    {/* 12h outer expansion cone */}
+                    <polygon
+                      points="415,155 110,62 96,246"
+                      fill="url(#cone12h)"
+                      stroke="#F59E0B"
+                      strokeDasharray="6 5"
+                      strokeWidth="1.6"
+                    />
+                    {/* 6h high-risk inner cone */}
+                    <polygon
+                      points="415,155 245,105 238,204"
+                      fill="#EF4444"
+                      fillOpacity="0.22"
+                      stroke="#EF4444"
+                      strokeDasharray="4 3"
+                      strokeWidth="1.5"
+                    />
+                    <text x="128" y="88" fill="#FCD34D" fontSize="11" fontWeight="700">
+                      Projeção +12h
+                    </text>
+                    <text x="258" y="122" fill="#FCA5A5" fontSize="10.5" fontWeight="700">
+                      Zona crítica +6h
+                    </text>
+                  </g>
+
+                  {/* Active ignition zones */}
+                  <circle cx="412" cy="155" r="54" fill="url(#fireFrontHot)" />
+                  <circle cx="348" cy="122" r="36" fill="url(#fireFrontHot)" />
+                  <circle cx="322" cy="182" r="32" fill="url(#fireFrontHot)" />
+                  <circle cx="412" cy="155" r="5.5" fill="#FFFFFF" stroke="#EF4444" strokeWidth="2.5" />
+                  <circle cx="348" cy="122" r="4.5" fill="#FFFFFF" stroke="#F59E0B" strokeWidth="2" />
+                  <circle cx="322" cy="182" r="4" fill="#FFFFFF" stroke="#F59E0B" strokeWidth="2" />
+
+                  {/* Wind vector arrows across the field */}
+                  {[
+                    [535, 68, 450, 52],
+                    [558, 126, 472, 108],
+                    [548, 192, 464, 174],
+                    [515, 248, 434, 232],
+                    [402, 148, 300, 126],
+                    [340, 172, 236, 150],
+                    [275, 118, 182, 98],
+                    [258, 212, 168, 194],
+                  ].map(([x1, y1, x2, y2], idx) => (
+                    <line
+                      key={idx}
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke="#38BDF8"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      markerEnd="url(#windArrowHead)"
+                      opacity="0.92"
+                    />
+                  ))}
+
+                  {/* Compass rose */}
+                  <g transform="translate(592, 46)">
+                    <circle r="22" fill="#091810" fillOpacity="0.72" stroke="#1F3D2B" strokeWidth="1.2" />
+                    <text y="-11" textAnchor="middle" fill="#5CE08C" fontSize="9" fontWeight="700">N</text>
+                    <text y="16" textAnchor="middle" fill="#9FB4A7" fontSize="8">S</text>
+                    <text x="14" y="3" textAnchor="middle" fill="#9FB4A7" fontSize="8">L</text>
+                    <text x="-14" y="3" textAnchor="middle" fill="#9FB4A7" fontSize="8">O</text>
+                    <line x1="0" y1="7" x2="0" y2="-7" stroke="#5CE08C" strokeWidth="1.6" />
+                  </g>
+                </svg>
+
+                {/* HUD overlay pills */}
+                <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#091810]/85 border border-[#1F3D2B] text-white text-[11px] font-semibold backdrop-blur-sm">
+                    Vento predominante: <strong className="text-[#38BDF8]">{dominantFront.directionLabel} ({dominantFront.directionDeg}°)</strong> · {dominantFront.speedKmh} km/h
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#091810]/85 border border-[#1F3D2B] text-[#FCD34D] text-[11px] font-semibold backdrop-blur-sm">
+                    Rajada máx.: {dominantFront.gustKmh} km/h
                   </span>
                 </div>
-              ))}
+
+                <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/95">
+                  <div className="flex flex-wrap items-center gap-3 px-3 py-1.5 rounded-lg bg-[#091810]/82 border border-[#1F3D2B]">
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#EF4444]" />Foco / +6h</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />Expansão +12h</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 bg-[#38BDF8]" />Vetor 10m</span>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#091810]/82 border border-[#1F3D2B] font-mono text-[10px] text-[#5CE08C]">
+                    Taxa est.: {dominantFront.spreadRateMMin} m/min
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
-        </section>
+
+            {/* Right column: live wind speed ranking */}
+            <div className="xl:col-span-4 rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-5 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+                    <Compass className="h-4 w-4 text-[#139E46]" />
+                    Velocidade do vento nas frentes
+                  </div>
+                  <span className="text-[10px] font-semibold text-[#6C7D72] dark:text-[#9FB4A7]">
+                    {windStatus === 'live' ? '10m · Tempo real' : 'Referência'}
+                  </span>
+                </div>
+                <div className="divide-y divide-[#DCE5DF] dark:divide-[#1F3D2B]">
+                  {windFronts.map((item) => (
+                    <div key={item.id} className="py-3 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#1A241E] dark:text-[#F1F6F3] truncate">
+                          {item.name} / {item.state}
+                        </p>
+                        <p className="text-[#6C7D72] dark:text-[#9FB4A7]">
+                          Direção {item.directionLabel} ({item.directionDeg}°) · {item.spreadRateMMin} m/min
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="block font-bold tabular-nums text-[#0284C7] dark:text-[#38BDF8]">
+                          {item.speedKmh} km/h
+                        </span>
+                        <span className="block text-[10px] tabular-nums text-[#F59E0B] font-semibold">
+                          raj. {item.gustKmh} km/h
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F4F7F5] dark:bg-[#0D2417] px-3.5 py-2.5 text-[11px] text-[#4D5E54] dark:text-[#B7C9BE]">
+                Rajadas acima de <strong className="text-[#EF4444]">30 km/h</strong> aceleram fagulhamento à frente da linha de fogo e elevam o risco de transposição de aceiros.
+              </div>
+            </div>
+          </section>
+
+          {/* Two Recharts analytical visualizations for propagation */}
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-5 sm:p-6">
+              <h3 className="text-sm sm:text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+                Projeção de expansão da área afetada (0h → +12h)
+              </h3>
+              <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7] mb-4">
+                Comparativo entre vento sustentado e cenário com rajadas contínuas (ha)
+              </p>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={expansionProjectionData} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="areaBaseFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#139E46" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#139E46" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id="areaRajadaFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#EF4444" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#EF4444" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                    <XAxis dataKey="hora" tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Area
+                      type="monotone"
+                      dataKey="areaRajada"
+                      name="Cenário rajada (ha)"
+                      stroke="#EF4444"
+                      strokeWidth={2}
+                      fill="url(#areaRajadaFill)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="areaBase"
+                      name="Vento médio (ha)"
+                      stroke="#139E46"
+                      strokeWidth={2}
+                      fill="url(#areaBaseFill)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] p-5 sm:p-6">
+              <h3 className="text-sm sm:text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+                Vento sustentado vs. Rajada por frente (km/h)
+              </h3>
+              <p className="text-xs text-[#6C7D72] dark:text-[#9FB4A7] mb-4">
+                Intensidade atmosférica a 10m nas 6 frentes/estações mais expostas
+              </p>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={windFronts} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                    <XAxis dataKey="shortLabel" tick={{ fill: axisColor, fontSize: 10 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="speedKmh" name="Vento (km/h)" fill="#38BDF8" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="gustKmh" name="Rajada (km/h)" fill="#F59E0B" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </section>
+
+          {/* Operational projection table */}
+          <section className="rounded-2xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#DCE5DF] dark:border-[#1F3D2B]">
+              <h3 className="text-sm sm:text-base font-bold text-[#1A241E] dark:text-[#F1F6F3]">
+                Matriz operacional de projeção (+6h e +12h)
+              </h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F4F7F5] dark:bg-[#0D2417] text-[#4D5E54] dark:text-[#B7C9BE]">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold">Frente / Estação</th>
+                    <th className="py-3 px-4 font-semibold">Direção</th>
+                    <th className="py-3 px-4 font-semibold text-right">Vento / Rajada</th>
+                    <th className="py-3 px-4 font-semibold text-right">Taxa est.</th>
+                    <th className="py-3 px-4 font-semibold text-right">Projeção +6h</th>
+                    <th className="py-3 px-4 font-semibold text-right">Projeção +12h</th>
+                    <th className="py-3 px-4 font-semibold text-center">Risco</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DCE5DF] dark:divide-[#1F3D2B]">
+                  {windFronts.map((row) => (
+                    <tr key={row.id} className="hover:bg-[#F4F7F5]/60 dark:hover:bg-[#193525]/50">
+                      <td className="py-3 px-4 font-semibold text-[#1A241E] dark:text-[#F1F6F3] whitespace-nowrap">
+                        {row.name} / {row.state}
+                      </td>
+                      <td className="py-3 px-4 text-[#4D5E54] dark:text-[#B7C9BE] whitespace-nowrap">
+                        {row.directionLabel} ({row.directionDeg}°)
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums whitespace-nowrap">
+                        {row.speedKmh} / <strong className="text-[#F59E0B]">{row.gustKmh} km/h</strong>
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums font-semibold">
+                        {row.spreadRateMMin} m/min
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums">
+                        {row.area6hHa.toLocaleString('pt-BR')} ha
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums font-semibold text-[#EF4444]">
+                        {row.area12hHa.toLocaleString('pt-BR')} ha
+                      </td>
+                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                          style={{
+                            color: row.riskColor,
+                            backgroundColor: `${row.riskColor}1F`,
+                          }}
+                        >
+                          {row.riskLabel}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
       )}
 
       {activeTab === 'cicatriz' && (
@@ -622,57 +981,39 @@ export const FireMonitorModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative h-64 sm:h-72 w-full rounded-2xl overflow-hidden border border-[#DCE5DF] dark:border-[#1F3D2B] select-none">
-          <svg viewBox="0 0 900 320" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full">
-            <rect width="900" height="320" fill={comparePhase === 'antes-durante' ? '#243B29' : '#2C2A27'} />
-            <path d="M0 180 Q220 140 450 185 T900 155 L900 320 L0 320Z" fill={comparePhase === 'antes-durante' ? '#1E3323' : '#1F1E1B'} />
-            {comparePhase === 'antes-durante' ? (
-              <>
-                <ellipse cx="470" cy="175" rx="220" ry="86" fill="#47281A" opacity="0.9" />
-                <ellipse cx="430" cy="170" rx="140" ry="54" fill="#F59E0B" opacity="0.55" />
-                <ellipse cx="405" cy="168" rx="68" ry="28" fill="#EF4444" opacity="0.88" />
-                <path d="M350 140 Q250 100 140 120 Q230 155 340 175Z" fill="#CBD5E1" opacity="0.28" />
-              </>
-            ) : (
-              <>
-                <ellipse cx="465" cy="172" rx="275" ry="102" fill="#181817" opacity="0.95" />
-                <ellipse cx="470" cy="175" rx="215" ry="74" fill="#3E3A36" opacity="0.85" />
-                <circle cx="385" cy="148" r="14" fill="#EF4444" opacity="0.7" />
-              </>
-            )}
-          </svg>
+        <div className="relative h-72 sm:h-96 lg:h-[420px] w-full rounded-2xl overflow-hidden border border-[#DCE5DF] dark:border-[#1F3D2B] select-none bg-[#0D2417]">
+          {/* Right (newer) satellite image */}
+          <img
+            src={rightImage}
+            alt={`Imagem de satélite ${rightLabel} na Gleba Triunfo do Xingu`}
+            draggable={false}
+            className="absolute inset-0 w-full h-full object-cover"
+          />
 
+          {/* Left (earlier) clipped satellite image */}
           <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}>
-            <svg viewBox="0 0 900 320" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
-              <rect width="900" height="320" fill={comparePhase === 'antes-durante' ? '#174A2B' : '#243B29'} />
-              <path d="M0 175 Q210 130 450 180 T900 150 L900 320 L0 320Z" fill={comparePhase === 'antes-durante' ? '#123A22' : '#1E3323'} />
-              {comparePhase === 'antes-durante' ? (
-                <>
-                  <circle cx="230" cy="145" r="34" fill="#2E6B3E" opacity="0.7" />
-                  <circle cx="510" cy="130" r="42" fill="#2E6B3E" opacity="0.65" />
-                  <circle cx="670" cy="175" r="38" fill="#139E46" opacity="0.35" />
-                </>
-              ) : (
-                <>
-                  <ellipse cx="470" cy="175" rx="220" ry="86" fill="#47281A" opacity="0.9" />
-                  <ellipse cx="430" cy="170" rx="140" ry="54" fill="#F59E0B" opacity="0.55" />
-                  <ellipse cx="405" cy="168" rx="68" ry="28" fill="#EF4444" opacity="0.88" />
-                </>
-              )}
-            </svg>
+            <img
+              src={leftImage}
+              alt={`Imagem de satélite ${leftLabel} na Gleba Triunfo do Xingu`}
+              draggable={false}
+              className="w-full h-full object-cover"
+            />
           </div>
 
-          <div className="absolute top-0 bottom-0 w-0.5 bg-white shadow-lg pointer-events-none" style={{ left: `${sliderPos}%` }}>
-            <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-9 w-9 rounded-full bg-white text-[#0D2417] shadow-lg flex items-center justify-center font-bold text-xs">
+          <div className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_12px_rgba(0,0,0,0.65)] pointer-events-none" style={{ left: `${sliderPos}%` }}>
+            <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-10 w-10 rounded-full bg-white text-[#0D2417] shadow-xl border border-[#DCE5DF] flex items-center justify-center font-bold text-sm">
               ⇆
             </div>
           </div>
 
-          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#0D2417]/85 text-white text-[11px] font-semibold">
+          <span className="absolute top-3 left-3 px-3 py-1.5 rounded-lg bg-[#091810]/85 border border-white/15 text-white text-xs font-semibold backdrop-blur-sm">
             {leftLabel}
           </span>
-          <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-[#0D2417]/85 text-white text-[11px] font-semibold">
+          <span className="absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-[#091810]/85 border border-white/15 text-white text-xs font-semibold backdrop-blur-sm">
             {rightLabel}
+          </span>
+          <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-[#091810]/78 text-[#C2D4C9] text-[10px] font-mono backdrop-blur-sm">
+            Gleba Triunfo do Xingu · PA (-6.64°, -51.99°)
           </span>
 
           <input
@@ -681,9 +1022,23 @@ export const FireMonitorModule: React.FC = () => {
             max={95}
             value={sliderPos}
             onChange={(e) => setSliderPos(Number(e.target.value))}
-            aria-label="Comparador temporal antes e depois"
+            aria-label="Comparador temporal antes, durante e depois"
             className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
           />
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {comparatorMetrics.map((m) => (
+            <div
+              key={m.label}
+              className="rounded-xl bg-[#F4F7F5] dark:bg-[#0D2417] border border-[#DCE5DF] dark:border-[#1F3D2B] px-3.5 py-2.5"
+            >
+              <span className="block text-[11px] text-[#6C7D72] dark:text-[#9FB4A7]">{m.label}</span>
+              <strong className={`text-sm sm:text-base font-bold tabular-nums ${m.accent}`}>
+                {m.value}
+              </strong>
+            </div>
+          ))}
         </div>
       </section>
 
