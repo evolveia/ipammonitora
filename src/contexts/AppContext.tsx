@@ -40,7 +40,7 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_LAYERS: MapLayerIds = {
-  gibsGeoColor: false, // Satellite Esri Imagery is now crisp and clean by default
+  gibsGeoColor: true, // NASA GIBS GOES-East GeoColor WMTS (Level7, real-time)
   firmsActive: true,
   inpeQueimadas: true,
   airQuality: false,

@@ -24,12 +24,21 @@ import {
   getApiIntegrationStatus,
 } from '../services/amazonData';
 import { BASEMAP_OPTIONS, attachBasemapLayers } from '../services/mapBasemaps';
+import {
+  VERIFIED_ENDPOINTS,
+  fetchLiveConservationUnitsSummary,
+  fetchLiveWindVectors,
+  type LiveConservationSummary,
+  type LiveWindVector,
+} from '../services/liveDataService';
 import { downloadCsvFile, downloadJsonFile } from '../services/pdfReportService';
 import type { BasemapStyle, FireHotspot, MapLayerIds, TimeRange } from '../types';
 
-function getYesterdayUtcIsoDate(): string {
-  const d = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  return d.toISOString().slice(0, 10);
+function windColor(speedKmh: number): string {
+  if (speedKmh >= 25) return '#EF4444';
+  if (speedKmh >= 16) return '#F59E0B';
+  if (speedKmh >= 9) return '#38BDF8';
+  return '#5CE08C';
 }
 
 export const RealtimeMapModule: React.FC = () => {
@@ -58,15 +67,62 @@ export const RealtimeMapModule: React.FC = () => {
     gibs?: L.TileLayer;
     firmsWms?: L.TileLayer.WMS;
     inpeWms?: L.TileLayer.WMS;
+    inpeAlertsWms?: L.TileLayer.WMS;
+    ucWms?: L.TileLayer.WMS;
+    amzBorderWms?: L.TileLayer.WMS;
     waqi?: L.TileLayer;
   }>({});
 
   const [selectedSpot, setSelectedSpot] = useState<FireHotspot | null>(null);
   const [layerDrawerOpen, setLayerDrawerOpen] = useState(true);
-  const [lastSync, setLastSync] = useState('Agora mesmo');
+  const [lastSync, setLastSync] = useState('Sincronizando...');
+  const [refreshing, setRefreshing] = useState(false);
+  const [liveWinds, setLiveWinds] = useState<LiveWindVector[]>([]);
+  const [windStatus, setWindStatus] = useState<'loading' | 'live' | 'fallback'>('loading');
+  const [ucSummary, setUcSummary] = useState<LiveConservationSummary | null>(null);
 
   const filteredHotspots = useFilteredHotspots(mapFilters);
   const apiStatus = useMemo(() => getApiIntegrationStatus(), []);
+
+  const syncLiveFeeds = useRef<(force?: boolean) => Promise<void>>(async () => {});
+  syncLiveFeeds.current = async (force = false) => {
+    setRefreshing(true);
+    try {
+      const [windRes, ucRes] = await Promise.allSettled([
+        fetchLiveWindVectors(force),
+        fetchLiveConservationUnitsSummary(force),
+      ]);
+
+      if (windRes.status === 'fulfilled' && windRes.value.length > 0) {
+        setLiveWinds(windRes.value);
+        setWindStatus('live');
+      } else {
+        setWindStatus('fallback');
+      }
+
+      if (ucRes.status === 'fulfilled') {
+        setUcSummary(ucRes.value);
+      }
+
+      const now = new Date();
+      setLastSync(
+        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      );
+      if (force) {
+        const windLabel =
+          windRes.status === 'fulfilled'
+            ? `${windRes.value.length} vetores de vento reais (Open-Meteo)`
+            : 'vento em contingência local';
+        pushToast('Camadas reais atualizadas', `${windLabel} · NASA GIBS e INPE WMS ativos.`, 'success');
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void syncLiveFeeds.current(false);
+  }, []);
 
   const availableMunicipalities = useMemo(() => {
     const list = hotspots
@@ -108,30 +164,57 @@ export const RealtimeMapModule: React.FC = () => {
     basemapLayersRef.current = attachBasemapLayers(map, basemapStyle, resolvedTheme === 'dark');
   }, [basemapStyle, resolvedTheme]);
 
-  // Sync optional remote satellite/OGC overlay layers (only when toggled / key exists)
+  // Sync verified real satellite/OGC overlay layers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    // NASA GIBS GOES-East GeoColor WMTS (open, zero key)
+    // 1. NASA GIBS GOES-East GeoColor WMTS (Level 7, always-latest, zero key)
     if (remoteLayersRef.current.gibs) {
       map.removeLayer(remoteLayersRef.current.gibs);
       remoteLayersRef.current.gibs = undefined;
     }
     if (activeLayers.gibsGeoColor) {
-      const gibsDate = getYesterdayUtcIsoDate();
-      remoteLayersRef.current.gibs = L.tileLayer(
-        `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/${gibsDate}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.jpg`,
-        {
-          opacity: 0.42,
-          maxZoom: 6,
-          maxNativeZoom: 6,
-          attribution: 'NASA GIBS / GOES-East',
-        },
-      ).addTo(map);
+      remoteLayersRef.current.gibs = L.tileLayer(VERIFIED_ENDPOINTS.GIBS_GEOCOLOR_TILE_URL, {
+        opacity: 0.36,
+        maxZoom: 12,
+        maxNativeZoom: 7,
+        attribution: 'NASA GIBS / GOES-East GeoColor',
+      }).addTo(map);
     }
 
-    // NASA FIRMS WMS (only when env key is present)
+    // 2. Florestas Públicas / UCs & Limite Amazônia Legal (INPE TerraBrasilis WMS, zero key)
+    if (remoteLayersRef.current.ucWms) {
+      map.removeLayer(remoteLayersRef.current.ucWms);
+      remoteLayersRef.current.ucWms = undefined;
+    }
+    if (remoteLayersRef.current.amzBorderWms) {
+      map.removeLayer(remoteLayersRef.current.amzBorderWms);
+      remoteLayersRef.current.amzBorderWms = undefined;
+    }
+    if (activeLayers.publicForests) {
+      remoteLayersRef.current.amzBorderWms = L.tileLayer
+        .wms(VERIFIED_ENDPOINTS.INPE_PRODES_WMS_URL, {
+          layers: VERIFIED_ENDPOINTS.INPE_AMZ_BORDER_LAYER,
+          format: 'image/png',
+          transparent: true,
+          opacity: 0.72,
+          attribution: 'INPE Amazônia Legal',
+        })
+        .addTo(map);
+
+      remoteLayersRef.current.ucWms = L.tileLayer
+        .wms(VERIFIED_ENDPOINTS.INPE_PRODES_WMS_URL, {
+          layers: VERIFIED_ENDPOINTS.INPE_UC_LAYER,
+          format: 'image/png',
+          transparent: true,
+          opacity: 0.45,
+          attribution: 'INPE / Unidades de Conservação',
+        })
+        .addTo(map);
+    }
+
+    // 3. NASA FIRMS WMS (only when env key is present)
     if (remoteLayersRef.current.firmsWms) {
       map.removeLayer(remoteLayersRef.current.firmsWms);
       remoteLayersRef.current.firmsWms = undefined;
@@ -149,24 +232,38 @@ export const RealtimeMapModule: React.FC = () => {
         .addTo(map);
     }
 
-    // INPE Queimadas / TerraBrasilis WMS
+    // 4. INPE Queimadas WMS (verified endpoint + active layers, zero key)
     if (remoteLayersRef.current.inpeWms) {
       map.removeLayer(remoteLayersRef.current.inpeWms);
       remoteLayersRef.current.inpeWms = undefined;
     }
+    if (remoteLayersRef.current.inpeAlertsWms) {
+      map.removeLayer(remoteLayersRef.current.inpeAlertsWms);
+      remoteLayersRef.current.inpeAlertsWms = undefined;
+    }
     if (activeLayers.inpeQueimadas) {
       remoteLayersRef.current.inpeWms = L.tileLayer
-        .wms('https://terrabrasilis.dpi.inpe.br/geoserver/ows', {
-          layers: 'queimadas:focos',
+        .wms(VERIFIED_ENDPOINTS.INPE_QUEIMADAS_WMS_URL, {
+          layers: VERIFIED_ENDPOINTS.INPE_QUEIMADAS_LAYER,
+          format: 'image/png',
+          transparent: true,
+          opacity: 0.72,
+          attribution: 'INPE Queimadas / TerraBrasilis',
+        })
+        .addTo(map);
+
+      remoteLayersRef.current.inpeAlertsWms = L.tileLayer
+        .wms(VERIFIED_ENDPOINTS.INPE_QUEIMADAS_WMS_URL, {
+          layers: VERIFIED_ENDPOINTS.INPE_GOES_ALERT_LAYER,
           format: 'image/png',
           transparent: true,
           opacity: 0.45,
-          attribution: 'INPE TerraBrasilis',
+          attribution: 'INPE Alertas GOES',
         })
         .addTo(map);
     }
 
-    // WAQI / Google Air Quality Tiles
+    // 5. WAQI / Google Air Quality Tiles (when key exists)
     if (remoteLayersRef.current.waqi) {
       map.removeLayer(remoteLayersRef.current.waqi);
       remoteLayersRef.current.waqi = undefined;
@@ -259,7 +356,7 @@ export const RealtimeMapModule: React.FC = () => {
 
         marker.addTo(group);
 
-        if (activeLayers.windVectors && (spot.severity === 'critico' || spot.severity === 'alto')) {
+        if (activeLayers.windVectors && windStatus !== 'live' && (spot.severity === 'critico' || spot.severity === 'alto')) {
           const rad = ((spot.windDirectionDeg - 90) * Math.PI) / 180;
           const dLat = Math.sin(rad) * 0.45;
           const dLng = Math.cos(rad) * 0.45;
@@ -279,18 +376,47 @@ export const RealtimeMapModule: React.FC = () => {
       });
     }
 
+    // Live Open-Meteo 10m wind vectors across all 9 Amazônia Legal states
+    if (activeLayers.windVectors && liveWinds.length > 0) {
+      liveWinds.forEach((w) => {
+        if (mapFilters.state !== 'Todos' && w.state !== mapFilters.state) return;
+        const color = windColor(w.speedKmh);
+        const angle = (w.directionDeg + 180) % 360; // meteorological "from" -> visual vector "towards"
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          html: `<div style="width:34px;height:34px;display:flex;align-items:center;justify-content:center;pointer-events:auto;">
+            <svg width="28" height="28" viewBox="0 0 28 28" style="transform:rotate(${angle}deg);filter:drop-shadow(0 1px 3px rgba(0,0,0,0.65));">
+              <line x1="14" y1="23" x2="14" y2="6" stroke="${color}" stroke-width="2.6" stroke-linecap="round" />
+              <polyline points="8.5,11.5 14,5.5 19.5,11.5" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>`,
+        });
+
+        L.marker([w.lat, w.lng], { icon })
+          .bindTooltip(
+            `<div style="padding:6px 9px;font-size:11px;line-height:1.45;">
+              <strong>Vento real · ${w.label}/${w.state}</strong><br/>
+              ${w.speedKmh} km/h (raj. ${w.gustKmh} km/h) · ${w.cardinal} (${w.directionDeg}°)<br/>
+              <span style="opacity:0.75;">${w.observedAt} · Open-Meteo</span>
+            </div>`,
+            { direction: 'top' },
+          )
+          .addTo(group);
+      });
+    }
+
     if (filteredHotspots.length > 0 && mapFilters.state !== 'Todos') {
       const bounds = L.latLngBounds(filteredHotspots.map((s) => [s.lat, s.lng] as [number, number]));
       if (bounds.isValid()) {
         map.fitBounds(bounds.pad(0.45), { maxZoom: 8, duration: 0.45 });
       }
     }
-  }, [activeLayers, filteredHotspots, publicForests, mapFilters.state]);
+  }, [activeLayers, filteredHotspots, publicForests, mapFilters.state, liveWinds, windStatus]);
 
   const handleRefresh = () => {
-    const now = new Date();
-    setLastSync(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
-    pushToast('Camadas sincronizadas', `${filteredHotspots.length} ocorrências exibidas no recorte atual.`, 'success');
+    void syncLiveFeeds.current(true);
   };
 
   const handleExportCsv = () => {
@@ -311,13 +437,70 @@ export const RealtimeMapModule: React.FC = () => {
     pushToast('Download concluído', `Arquivo foco-${spot.code.toLowerCase()}.json salvo.`, 'success');
   };
 
-  const layerItems: { id: keyof MapLayerIds; label: string; desc: string; latency: string; icon: React.FC<{ className?: string }> }[] = [
-    { id: 'firmsActive', label: 'NASA FIRMS (VIIRS 375m / MODIS)', desc: 'Focos ativos de alta resolução', latency: '15 min', icon: Flame },
-    { id: 'inpeQueimadas', label: 'INPE Queimadas / TerraBrasilis', desc: 'Camada OGC WMS/WFS oficial', latency: '15–45 min', icon: Flame },
-    { id: 'publicForests', label: 'Florestas Públicas (FPND)', desc: 'Perímetros cadastrais prioritários', latency: 'Mensal', icon: Trees },
-    { id: 'airQuality', label: 'Qualidade do Ar / Fumaça', desc: 'Estações PM2.5 / AQI', latency: '15 min', icon: Wind },
-    { id: 'windVectors', label: 'Vetores de Vento', desc: 'Direção estimada de propagação', latency: 'Horária', icon: Wind },
-    { id: 'gibsGeoColor', label: 'NASA GIBS (GOES-East GeoColor)', desc: 'Nuvens e cobertura geoestacionária WMTS', latency: '30–50 min', icon: Satellite },
+  const layerItems: {
+    id: keyof MapLayerIds;
+    label: string;
+    desc: string;
+    latency: string;
+    liveTag?: string;
+    icon: React.FC<{ className?: string }>;
+  }[] = [
+    {
+      id: 'gibsGeoColor',
+      label: 'NASA GIBS (GOES-East GeoColor)',
+      desc: 'Cobertura geoestacionária WMTS Level 7',
+      latency: 'Tempo quase real',
+      liveTag: 'Ao vivo',
+      icon: Satellite,
+    },
+    {
+      id: 'inpeQueimadas',
+      label: 'INPE Queimadas WMS',
+      desc: 'focos_2025_br_satref + alertas GOES',
+      latency: 'OGC oficial',
+      liveTag: 'Ao vivo',
+      icon: Flame,
+    },
+    {
+      id: 'publicForests',
+      label: 'Florestas Públicas (FPND / UCs)',
+      desc: ucSummary
+        ? `WMS Amazônia Legal + ${ucSummary.totalSampled} UCs WFS + FPND`
+        : 'WMS UCs Amazônia Legal + FPND cadastral',
+      latency: 'OGC oficial',
+      liveTag: ucSummary ? 'Ao vivo' : 'WMS',
+      icon: Trees,
+    },
+    {
+      id: 'windVectors',
+      label: 'Vetores de Vento (10m)',
+      desc:
+        windStatus === 'live'
+          ? `Open-Meteo · ${liveWinds.length} estações na Amazônia`
+          : 'Direção estimada de propagação',
+      latency: windStatus === 'live' ? 'Tempo real' : 'Contingência',
+      liveTag: windStatus === 'live' ? 'Ao vivo' : undefined,
+      icon: Wind,
+    },
+    {
+      id: 'firmsActive',
+      label: 'NASA FIRMS (VIIRS 375m / MODIS)',
+      desc: 'Focos ativos (WMS via chave + base local)',
+      latency: '15 min',
+      liveTag: import.meta.env.VITE_FIRMS_MAP_KEY ? 'Ao vivo' : undefined,
+      icon: Flame,
+    },
+    {
+      id: 'airQuality',
+      label: 'Qualidade do Ar / Fumaça',
+      desc: 'Estações PM2.5 / AQI (tiles via chave)',
+      latency: '15 min',
+      liveTag:
+        import.meta.env.VITE_WAQI_TOKEN || import.meta.env.VITE_GOOGLE_MAPS_API_KEY
+          ? 'Ao vivo'
+          : undefined,
+      icon: Wind,
+    },
   ];
 
   const periods: { id: TimeRange; label: string }[] = [
@@ -378,10 +561,11 @@ export const RealtimeMapModule: React.FC = () => {
           <button
             type="button"
             onClick={handleRefresh}
-            className="h-9 px-3 rounded-xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs font-semibold text-[#1A241E] dark:text-[#F1F6F3] inline-flex items-center gap-1.5 cursor-pointer"
+            disabled={refreshing}
+            className="h-9 px-3 rounded-xl bg-white dark:bg-[#142B1E] border border-[#DCE5DF] dark:border-[#1F3D2B] text-xs font-semibold text-[#1A241E] dark:text-[#F1F6F3] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Atualizar
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#139E46]' : ''}`} />
+            {refreshing ? 'Atualizando...' : 'Atualizar'}
           </button>
           <button
             type="button"
@@ -519,7 +703,11 @@ export const RealtimeMapModule: React.FC = () => {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]" />
-              FPND
+              FPND / UCs
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#5CE08C]" />
+              Vento 10m
             </span>
           </div>
 
@@ -644,11 +832,16 @@ export const RealtimeMapModule: React.FC = () => {
                         className="mt-0.5 accent-[#139E46] h-4 w-4 rounded cursor-pointer shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <Icon className="h-3.5 w-3.5 text-[#139E46] shrink-0" />
                           <span className="text-xs font-semibold text-[#1A241E] dark:text-[#F1F6F3] leading-snug">
                             {layer.label}
                           </span>
+                          {layer.liveTag && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#139E46]/15 text-[#139E46] text-[9px] font-bold leading-none">
+                              {layer.liveTag}
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 text-[10px] text-[#6C7D72] dark:text-[#849B8D]">
                           {layer.desc} · {layer.latency}
