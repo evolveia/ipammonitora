@@ -107,17 +107,21 @@ export const AuthScreen: React.FC = () => {
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#F4F7F5] dark:bg-[#091810]">
       {/* Left cinematic Amazon column (desktop) */}
       <aside className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between overflow-hidden bg-[#0D2417] text-white p-10 xl:p-14">
-        <img
-          src="/assets/og-ipam-plataforma-1200x630.png"
-          alt="Vista aérea da floresta amazônica"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover object-right opacity-85"
+        <video
+          src="https://f2170454.delivery.rocketcdn.me/wp-content/uploads/2026/02/verra-hero-video-min.mp4"
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover opacity-90"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(135deg, rgba(13,36,23,0.96) 0%, rgba(13,36,23,0.82) 50%, rgba(13,36,23,0.48) 100%)',
+              'linear-gradient(135deg, rgba(13,36,23,0.88) 0%, rgba(13,36,23,0.68) 50%, rgba(13,36,23,0.34) 100%)',
           }}
         />
 
